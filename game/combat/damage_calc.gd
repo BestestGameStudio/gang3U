@@ -12,7 +12,6 @@ extends RefCounted
 static func compute(base: float, attacker: DamageModifiers, receiver: DamageModifiers, rng: RandomNumberGenerator) -> DamageResult:
 	var amp: float = 0.0
 	var crit_chance: float = 0.0
-	var crit_multiplier: float = 1.0
 	if attacker != null:
 		for m in attacker.items():
 			match m.stage:
@@ -20,7 +19,6 @@ static func compute(base: float, attacker: DamageModifiers, receiver: DamageModi
 					amp += m.amount
 				DamageModifier.Stage.CRIT:
 					crit_chance += m.chance
-					crit_multiplier = maxf(crit_multiplier, m.multiplier)
 	var reduction_factor: float = 1.0
 	if receiver != null:
 		for m in receiver.items():
@@ -32,7 +30,7 @@ static func compute(base: float, attacker: DamageModifiers, receiver: DamageModi
 	result.crit_tier = roll_crit_tier(crit_chance, rng)
 	result.crit = result.crit_tier > 0
 	var total: float = base * (1.0 + amp)
-	total *= crit_factor(result.crit_tier, crit_multiplier)
+	total *= crit_factor(result.crit_tier)
 	total *= reduction_factor
 	# Truncation, matching the implicit float -> int conversion that
 	# apply_damage(spell.damage) used before this path existed.
@@ -54,9 +52,7 @@ static func roll_crit_tier(chance: float, rng: RandomNumberGenerator) -> int:
 		return guaranteed
 	return guaranteed + (1 if rng.randf() < fraction else 0)
 
-## Each tier adds the base crit bonus again: tier 0 -> x1, tier 1 -> xM,
-## tier 2 -> x(2M - 1), so a x2.0 crit gives x2 / x3 (#206, Daniel's example).
-## OPEN (#206): the general formula for multipliers other than x2.0 is not
-## confirmed yet; this is the single place to change if it is decided otherwise.
-static func crit_factor(tier: int, multiplier: float) -> float:
-	return 1.0 + tier * (multiplier - 1.0)
+## #904: one global x2 baseline. Tier is the cumulative chance roll;
+## each tier adds one base damage again: x1/x2/x3/x4 at tiers 0/1/2/3.
+static func crit_factor(tier: int) -> float:
+	return 1.0 + maxi(tier, 0)

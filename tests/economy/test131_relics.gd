@@ -89,9 +89,8 @@ func run() -> void:
 	var crit := relic(&"fixture_crit", 0.0)
 	crit.stage = DamageModifier.Stage.CRIT
 	crit.chance = 1.0
-	crit.multiplier = 2.0
 	var c := crit.to_modifier()
-	check(c.stage == DamageModifier.Stage.CRIT and c.chance == 1.0 and c.multiplier == 2.0, "adapter supports non-AMP stages")
+	check(c.stage == DamageModifier.Stage.CRIT and c.chance == 1.0, "adapter supports non-AMP stages")
 	var untagged := Spell.new()
 	untagged.mode = Spell.CastMode.PROJECTILE
 	check(owned.modifiers_for(untagged).is_empty(), "untagged spell unchanged")

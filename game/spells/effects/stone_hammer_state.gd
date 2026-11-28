@@ -12,8 +12,6 @@ signal combo_changed(hits: int)
 signal tone_played(step: int, pitch: float)
 signal dice_rolled(face: int, entry: RewardEntry)
 
-## The hammer's crits use the shared x2.0 multiplier (#206 convention).
-const CRIT_MULTIPLIER := 2.0
 ## Hit tone: each combo step raises the pitch by this many semitones.
 const TONE_SEMITONES_PER_STEP := 2.0
 
@@ -89,7 +87,7 @@ func attacker_modifiers(spell: Spell, source: Node) -> DamageModifiers:
 	if mods != null:
 		for m in mods.items():
 			merged.add(m)
-	merged.add(DamageModifier.crit(bonus_crit, CRIT_MULTIPLIER))
+	merged.add(DamageModifier.crit(bonus_crit))
 	return merged
 
 ## Records one landed swing. `hits` counts enemies the hammer itself struck

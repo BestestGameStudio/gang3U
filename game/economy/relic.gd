@@ -38,7 +38,6 @@ enum Rarity { COMMON, RARE, MYTHICAL, LEGENDARY }
 @export var stage: DamageModifier.Stage = DamageModifier.Stage.AMP
 @export var amount: float = 0.0
 @export var chance: float = 0.0
-@export var multiplier: float = 1.0
 
 ## Builds a FRESH modifier per call - callers never share mutable state.
 func to_modifier() -> DamageModifier:
@@ -46,11 +45,10 @@ func to_modifier() -> DamageModifier:
 	m.stage = stage
 	m.amount = amount
 	m.chance = chance
-	m.multiplier = multiplier
 	return m
 
 func has_neutral_payload() -> bool:
-	return amount == 0.0 and chance == 0.0 and multiplier == 1.0
+	return amount == 0.0 and chance == 0.0
 
 func tags_valid() -> bool:
 	for t in hooked_tags:

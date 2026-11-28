@@ -186,7 +186,7 @@ static func valid_state(state:Variant) -> bool:
 static func pack_value(value:Variant) -> Variant:
  if value is Relic:
   var fields:={}
-  for key in ["id","display_name","description","rarity","hooked_tags","stage","amount","chance","multiplier","scalar_effects"]:fields[key]=value.get(key)
+  for key in ["id","display_name","description","rarity","hooked_tags","stage","amount","chance","scalar_effects"]:fields[key]=value.get(key)
   return {"@relic":fields}
  if value is Resource:return {"@resource":value.resource_path}
  if value is Dictionary:
@@ -215,7 +215,7 @@ static func unpack_value(value:Variant,depth:int=0) -> Variant:
   if value.has("@relic"):
    var r:=Relic.new();var f=value["@relic"]
    if not f is Dictionary:return null
-   for key in ["id","display_name","description","rarity","hooked_tags","stage","amount","chance","multiplier","scalar_effects"]:
+   for key in ["id","display_name","description","rarity","hooked_tags","stage","amount","chance","scalar_effects"]:
     if f.has(key):r.set(key,f[key])
    return r if r.is_valid_definition() else null
   if not value.get("@dict") is Array:return null
