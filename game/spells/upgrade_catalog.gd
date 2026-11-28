@@ -9,6 +9,10 @@ extends RefCounted
 ## are the owner-confirmed set.
 
 const ROWS: Array[SpellUpgrade] = [
+	preload("res://data/upgrades/seismic_sense_aura.tres"),
+	preload("res://data/upgrades/seismic_sense_mastery.tres"),
+	preload("res://data/upgrades/seismic_sense_signature.tres"),
+
 	preload("res://data/upgrades/hook_shot_magnet.tres"),
 	preload("res://data/upgrades/hook_shot_catch.tres"),
 	preload("res://data/upgrades/hook_shot_rock.tres"),

@@ -8,6 +8,9 @@ extends RefCounted
 static func for_spell(s: Spell) -> String:
 	if s == null:
 		return ""
+	if s.cast_mode() == Spell.CastMode.SEISMIC:
+		var description := "Toggle a %dpx detection aura. Reveal ends on leaving it or toggling off." % int(s.seismic_radius) if s.seismic_passive else "Pulse expands to %dpx over 1s from the cast point. Enemies stay revealed for 5s from wave contact. 8s cooldown." % int(s.seismic_radius)
+		return description + (" Revealed enemies have +20 percentage points incoming crit chance." if s.seismic_crit_bonus > 0 else "")
 	if s.cast_mode() == Spell.CastMode.HOOK:
 		if s.hook_anchor_mode or s.alternate_spell != null:
 			return "Primary reels a bunch to you and stuns1.5s. Ctrl + fire places up to3fixed anchor/lure pairs. Lures taunt every5s; a caught lure reels with its enemy and the pair disappears on arrival. Deals no damage."

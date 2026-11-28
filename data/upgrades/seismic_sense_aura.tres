@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SpellUpgrade" load_steps=6 format=3]
+[ext_resource type="Script" path="res://game/spells/spell_upgrade.gd" id="1"]
+[ext_resource type="Spell" path="res://data/spells/seismic_sense.tres" id="2"]
+[ext_resource type="Spell" path="res://data/spells/seismic_sense_aura.tres" id="3"]
+[ext_resource type="Script" path="res://game/spells/spell_upgrade_quest.gd" id="4"]
+[sub_resource type="Resource" id="quest"]
+script = ExtResource("4")
+kind = 5
+objective = "Detect 10 distinct enemies."
+goal = 10
+[resource]
+script = ExtResource("1")
+id = &"seismic_sense_aura"
+display_name = "Resonant Aura"
+source_spell = ExtResource("2")
+result_spell = ExtResource("3")
+tier = 1
+quest = SubResource("quest")

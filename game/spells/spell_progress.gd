@@ -22,6 +22,7 @@ var _cast_counts: Dictionary = {} # Spell -> int, read-only XP observation
 var _tiers: Dictionary = {} # Spell -> int tier, written ONLY on successful apply (#36)
 var _quest_counts: Dictionary = {} # upgrade id -> int, progression carry
 var _quest_seen: Dictionary = {} # transient shot/enemy dedup, bounded by goal
+var _detection_seen: Dictionary = {} # per-tier IDs retained through run carry
 var _quest_volleys: Dictionary = {} # transient enemy -> recent distinct shots
 var _caster: SpellCaster
 
@@ -31,6 +32,7 @@ func _ready() -> void:
 	if _caster != null:
 		_caster.spell_cast.connect(_on_spell_cast)
 		_caster.hook_resolved.connect(_on_hook_resolved)
+		_caster.seismic_detected.connect(_on_seismic_detected)
 		OnHit.bus().hit_landed.connect(_on_quest_hit)
 
 func _on_spell_cast(spell: Spell) -> void:
@@ -52,6 +54,7 @@ func capture_run_state() -> Dictionary:
 	return {
 		"cast_counts": _cast_counts.duplicate(),
 		"quest_counts": _quest_counts.duplicate(),
+		"detection_seen": _detection_seen.duplicate(true),
 		"tiers": _tiers.duplicate(),
 		"tokens": _upgrade_tokens,
 	}
@@ -60,6 +63,7 @@ func restore_run_state(state: Dictionary) -> void:
 	_cast_counts = state.get("cast_counts", {})
 	_quest_counts = state.get("quest_counts", {}).duplicate()
 	_quest_seen.clear(); _quest_volleys.clear()
+	_detection_seen = state.get("detection_seen", {}).duplicate(true)
 	_tiers = state.get("tiers", {})
 	_upgrade_tokens = int(state.get("tokens", 0))
 	tokens_changed.emit(_upgrade_tokens)
@@ -306,3 +310,15 @@ func _on_hook_resolved(spell: Spell, count: int) -> void:
 	elif row.quest.kind == SpellUpgradeQuest.Kind.HOOK_GROUP and count >= row.quest.projectiles:
 		_quest_counts[row.id] = row.quest.goal
 		cast_progress_changed.emit(spell)
+
+## Unique enemy instance IDs, separately per tier. Repeated pulses, re-entry
+## and toggle spam cannot advance the same row twice for the same enemy.
+func _on_seismic_detected(spell: Spell, enemy: Enemy) -> void:
+	var row := next_upgrade(spell)
+	if row == null or row.quest == null or row.quest.kind != SpellUpgradeQuest.Kind.DETECTIONS: return
+	if qualification_count(row) >= qualification_goal(row): return
+	if not _detection_seen.has(row.id): _detection_seen[row.id] = {}
+	var id := enemy.get_instance_id()
+	if _detection_seen[row.id].has(id): return
+	_detection_seen[row.id][id] = true
+	_advance_quest(row)

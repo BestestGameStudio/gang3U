@@ -24,6 +24,8 @@ static func compute(base: float, attacker: DamageModifiers, receiver: DamageModi
 		for m in receiver.items():
 			if m.stage == DamageModifier.Stage.REDUCTION:
 				reduction_factor *= 1.0 - m.amount
+			elif m.stage == DamageModifier.Stage.INCOMING_CRIT:
+				crit_chance += m.chance
 	reduction_factor = maxf(reduction_factor, 0.0)
 
 	var result := DamageResult.new()

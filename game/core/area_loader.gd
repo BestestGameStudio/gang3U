@@ -117,6 +117,9 @@ func _commit_forest_passage(passage: ForestPassage, origin: Node) -> void:
 func _swap(area: Node) -> void:
 	if current_area == area:
 		return
+	if is_instance_valid(player):
+		var caster := player.get_node_or_null("SpellCaster") as SpellCaster
+		if caster != null: caster.reset_seismic()
 	if current_area:
 		if current_area == _run_overworld:
 			# Keep nodes in-tree: removing an active encounter from the tree

@@ -195,7 +195,7 @@ class_name Spell
 ## Numeric values are stable for serialized resource data. A bare Spell is a
 ## projectile, matching its default projectile_count of one; non-projectile
 ## specs must set their mode rather than rely on unrelated optional fields.
-enum CastMode { NONE, HAMMER, SHIELD, RAIN, SPLASH, PROJECTILE, HOOK }
+enum CastMode { NONE, HAMMER, SHIELD, RAIN, SPLASH, PROJECTILE, HOOK, SEISMIC }
 
 @export var mode: CastMode = CastMode.PROJECTILE
 
@@ -249,3 +249,10 @@ func trigger_payload(trigger: TriggerMode, alternate: bool = false) -> Spell:
 @export var hook_lure_recasts: int = 0
 @export var hook_taunt_radius: float = 180.0
 @export var hook_taunt_interval: float = 5.0
+
+## #902: detection only. Signature chance belongs to the revealed target.
+@export var seismic_radius: float = 640.0
+@export var seismic_expand_seconds: float = 1.0
+@export var seismic_reveal_seconds: float = 5.0
+@export var seismic_passive: bool = false
+@export var seismic_crit_bonus: float = 0.0

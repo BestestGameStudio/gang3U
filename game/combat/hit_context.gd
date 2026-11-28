@@ -50,9 +50,20 @@ func overlaps_circle(center: Vector2, other_radius: float) -> bool:
 ## An opt-in receiver must return the complete incoming modifier collection;
 ## null means no receiver modifiers, just as in DamageCalc.compute today.
 static func receiver_modifiers(target: Object, context: HitContext = null) -> DamageModifiers:
+	var mods: DamageModifiers
 	if context != null and target.has_method(&"modifiers_for_hit"):
-		return target.call(&"modifiers_for_hit", context) as DamageModifiers
-	return target.get(&"damage_modifiers") as DamageModifiers
+		mods = target.call(&"modifiers_for_hit", context) as DamageModifiers
+	else:
+		mods = target.get(&"damage_modifiers") as DamageModifiers
+	if target.has_method(&"seismic_crit_chance"):
+		var bonus := float(target.call(&"seismic_crit_chance"))
+		if bonus > 0.0:
+			var combined := DamageModifiers.new()
+			if mods != null:
+				for modifier in mods.items(): combined.add(modifier)
+			combined.add(DamageModifier.incoming_crit(bonus))
+			return combined
+	return mods
 
 ## Optional combat concealment, independent of tall-grass visual sight.
 static func targetable(target: Object) -> bool:

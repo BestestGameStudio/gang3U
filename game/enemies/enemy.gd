@@ -194,10 +194,11 @@ func clear_action() -> void:
 		sprite.clear_action()
 
 func _process(delta: float) -> void:
+	_seismic_tick(delta)
 	# #461 tall grass concealment; #640 (Daniel, 2026-11-12: "In f2 debug mode
 	# make enemies visible in tall grass"): the F2 overlay draws concealed
 	# enemies fully visible (visual only - AI sight rules unchanged).
-	visible = debug_states or seen_by_player() # #461 tall grass
+	visible = debug_states or seismic_revealed() or seen_by_player() # #461 tall grass
 	if _flash_t > 0.0:
 		_flash_t -= delta
 		if _flash_t <= 0.0:
@@ -499,3 +500,55 @@ func _spawn_boss_relic_drop() -> void:
 	drop.global_position = global_position + BOSS_RELIC_OFFSET
 	get_parent().call_deferred("add_child", drop)
 	print("[rewards] boss dropped relic: ", relic.display_name)
+
+## #902: independent pulse deadlines and live aura sources. No AI sees this.
+var _seismic_until := 0.0
+var _seismic_crit_until := 0.0
+var _seismic_clock := 0.0
+var _seismic_auras: Dictionary = {}
+var _seismic_views: Array[SeismicRevealSprite] = []
+
+func seismic_pulse(seconds: float, crit_bonus: float = 0.0) -> void:
+	_seismic_until = maxf(_seismic_until, _seismic_clock + seconds)
+	if crit_bonus > 0.0: _seismic_crit_until = maxf(_seismic_crit_until, _seismic_clock + seconds)
+
+func seismic_aura(source: Node, crit_bonus: float) -> void:
+	_seismic_auras[source.get_instance_id()] = {"source": weakref(source), "crit": crit_bonus}
+
+func seismic_remove_aura(source: Node) -> void:
+	_seismic_auras.erase(source.get_instance_id())
+
+func seismic_revealed() -> bool:
+	if hp <= 0: return false
+	if _seismic_until > _seismic_clock: return true
+	for entry in _seismic_auras.values():
+		var source = entry.source.get_ref()
+		if source != null and source.affects(self): return true
+	return false
+
+func seismic_crit_chance() -> float:
+	var bonus := 0.20 if _seismic_crit_until > _seismic_clock else 0.0
+	for entry in _seismic_auras.values():
+		var source = entry.source.get_ref()
+		if source != null and source.affects(self): bonus = maxf(bonus, float(entry.crit))
+	return bonus if seismic_revealed() else 0.0
+
+func _seismic_tick(delta: float) -> void:
+	_seismic_clock += delta
+	for id in _seismic_auras.keys():
+		var source = _seismic_auras[id].source.get_ref()
+		if source == null or source.is_queued_for_deletion(): _seismic_auras.erase(id)
+	var reveal := seismic_revealed()
+	if reveal and _seismic_views.is_empty(): _seismic_collect_sprites(self)
+	for view in _seismic_views:
+		if reveal: view.refresh()
+		else: view.hide()
+
+func _seismic_collect_sprites(node: Node) -> void:
+	for child in node.get_children():
+		if child is SeismicRevealSprite: continue
+		if child is AnimatedSprite2D or child is Sprite2D:
+			var view := SeismicRevealSprite.new(child)
+			add_child(view)
+			_seismic_views.append(view)
+		_seismic_collect_sprites(child)
