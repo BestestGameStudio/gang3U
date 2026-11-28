@@ -1,0 +1,47 @@
+extends SceneTree
+var failures := 0
+func check(ok: bool, label: String) -> void:
+ print('[900] ',label,' ',ok)
+ if not ok:failures+=1
+func _initialize():run.call_deferred()
+func run():
+ var main:=Node.new();root.add_child(main)
+ var wallet:=CurrencyWallet.new();main.add_child(wallet)
+ var progress:=SpellProgress.new();progress.name='SpellProgress';main.add_child(progress)
+ var panel:=SettingsPanel.new();panel.settings_path='user://test900.cfg';main.add_child(panel)
+ wallet.add(25);progress.add_upgrade_token(3);panel.open()
+ check(panel._gold_input.value==25 and panel._token_input.value==3,'refresh counts on open')
+ panel._gold_input.get_line_edit().text='1234';panel._gold_set.pressed.emit()
+ check(wallet.balance()==1234,'Set commits unsubmitted gold text')
+ panel._token_input.get_line_edit().text='9';panel._token_set.pressed.emit()
+ check(progress.upgrade_tokens()==9,'Set commits unsubmitted token text')
+ panel._gold_input.get_line_edit().text='7';panel._gold_set.pressed.emit()
+ panel._token_input.get_line_edit().text='2';panel._token_set.pressed.emit()
+ check(wallet.balance()==7 and progress.upgrade_tokens()==2,'replaces downward, not adds')
+ panel._gold_input.get_line_edit().text='0';panel._gold_set.pressed.emit()
+ panel._token_input.get_line_edit().text='0';panel._token_set.pressed.emit()
+ check(wallet.balance()==0 and progress.upgrade_tokens()==0,'zero clears both counts')
+ wallet.set_balance(-1);progress.set_upgrade_tokens(-1)
+ check(wallet.balance()==0 and progress.upgrade_tokens()==0,'model clamps negative values')
+ panel._gold_input.get_line_edit().text='-5';panel._gold_set.pressed.emit()
+ check(wallet.balance()==0,'negative UI input clamped')
+ panel._gold_input.get_line_edit().text='12.7';panel._gold_set.pressed.emit()
+ check(wallet.balance()==13,'fraction rounded to whole number')
+ panel._gold_input.get_line_edit().text='999999999999';panel._gold_set.pressed.emit()
+ check(wallet.balance()==SettingsPanel.DEV_MAX_COUNT,'UI upper limit')
+ var emitted:=[0,0,0]
+ wallet.balance_changed.connect(func(_v):emitted[0]+=1)
+ progress.tokens_changed.connect(func(_v):emitted[1]+=1)
+ progress.upgrades_changed.connect(func(_v):emitted[2]+=1)
+ wallet.set_balance(40);progress.set_upgrade_tokens(8)
+ check(emitted==[1,1,1],'wallet, token, upgrade save/UI signals')
+ wallet.set_balance(40);progress.set_upgrade_tokens(8)
+ check(emitted==[1,1,1],'unchanged values do not resignal')
+ panel.close();wallet.add(2);progress.add_upgrade_token();panel.open()
+ check(panel._gold_input.value==42 and panel._token_input.value==9,'reopen reads actual state')
+ main.queue_free();await process_frame
+ var orphan:=SettingsPanel.new();orphan.settings_path='user://test900.cfg';root.add_child(orphan);orphan.open()
+ check(orphan._gold_set.disabled and orphan._token_set.disabled,'missing services disabled')
+ orphan.queue_free();await process_frame
+ DirAccess.remove_absolute('user://test900.cfg')
+ quit(1 if failures else 0)

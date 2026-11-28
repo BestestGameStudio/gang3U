@@ -201,6 +201,15 @@ var _upgrade_tokens: int = 0
 func upgrade_tokens() -> int:
 	return _upgrade_tokens
 
+## Absolute replacement for dev tools; refresh both token and upgrade UI.
+func set_upgrade_tokens(count: int) -> void:
+	var next := maxi(0, count)
+	if next == _upgrade_tokens:
+		return
+	_upgrade_tokens = next
+	tokens_changed.emit(_upgrade_tokens)
+	upgrades_changed.emit(null)
+
 ## Called by the boss drop on pickup (RewardEntry.Kind.UPGRADE_TOKEN).
 func add_upgrade_token(n: int = 1) -> void:
 	if n <= 0:

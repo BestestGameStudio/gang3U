@@ -35,3 +35,11 @@ func try_spend(amount: int) -> bool:
 	_balance -= amount
 	balance_changed.emit(_balance)
 	return true
+
+## Absolute replacement for dev tools. Preserve the wallet's nonnegative invariant.
+func set_balance(amount: int) -> void:
+	var next := maxi(0, amount)
+	if next == _balance:
+		return
+	_balance = next
+	balance_changed.emit(_balance)
