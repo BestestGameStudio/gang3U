@@ -252,7 +252,7 @@ func trigger_payload(trigger: TriggerMode, alternate: bool = false) -> Spell:
 
 ## #902: detection only. Signature chance belongs to the revealed target.
 @export var seismic_radius: float = 640.0
-@export var seismic_expand_seconds: float = 1.0
+@export var seismic_expand_seconds: float = 2.0
 @export var seismic_reveal_seconds: float = 5.0
 @export var seismic_passive: bool = false
 @export var seismic_crit_bonus: float = 0.0

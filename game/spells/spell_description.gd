@@ -9,7 +9,7 @@ static func for_spell(s: Spell) -> String:
 	if s == null:
 		return ""
 	if s.cast_mode() == Spell.CastMode.SEISMIC:
-		var description := "Toggle a %dpx detection aura. Reveal ends on leaving it or toggling off." % int(s.seismic_radius) if s.seismic_passive else "Pulse expands to %dpx over 1s from the cast point. Enemies stay revealed for 5s from wave contact. 8s cooldown." % int(s.seismic_radius)
+		var description := "Toggle an aura that eases out to %dpx over %ss. Detection grows with its edge. Reveal ends on leaving it or toggling off." % [int(s.seismic_radius), s.seismic_expand_seconds] if s.seismic_passive else "Pulse eases out to %dpx over %ss from the cast point. Detects only during expansion. All reveals end with the last wave at 4.2s after cast. %ss cooldown." % [int(s.seismic_radius), s.seismic_expand_seconds, s.cooldown]
 		return description + (" Revealed enemies have +20 percentage points incoming crit chance." if s.seismic_crit_bonus > 0 else "")
 	if s.cast_mode() == Spell.CastMode.HOOK:
 		if s.hook_anchor_mode or s.alternate_spell != null:
