@@ -1,5 +1,7 @@
 # Seismic edge and wave timing (#906)
 
+Historical #907 behavior. The active-pulse rework in [#908 notes](seismic-active-crit.md) supersedes passive/toggle, radii and crit behavior below.
+
 The previous 128px SpriteU frame was stretched across 1280/1920 world pixels, making its raster strokes broad and soft. Daniel chose to retain soft inner art and sharpen only the outer boundary, then approved the final working preview on November 28, 2026.
 
 ## Approved behavior

@@ -222,3 +222,6 @@ func _index_of(enemy: Enemy) -> int:
 ## Harness introspection: state name for test assertions.
 func state_name() -> String:
 	return ["PROWL", "HUNT", "TELEGRAPH", "POUNCE", "RECOVER", "RETREAT"][state]
+
+func is_alerted(enemy: Enemy) -> bool:
+	return state in [HUNT, TELEGRAPH, POUNCE, RECOVER] or _combat_t > 0.0 or (_last_hp >= 0 and enemy.hp < _last_hp) or _pack_alert(enemy, enemy.global_position.distance_to(enemy._player.global_position) if is_instance_valid(enemy._player) else INF)

@@ -325,8 +325,6 @@ func can_cast() -> bool:
 	return equipped_spell != null and cooldown_remaining(equipped_spell) <= 0.0
 
 func _process(delta: float) -> void:
-	if is_instance_valid(_seismic_aura) and (not _owner_alive() or not _slots.has(_seismic_aura.spell)):
-		reset_seismic()
 	_water_redirect_cooldown = maxf(_water_redirect_cooldown - delta, 0.0)
 	for s: Spell in _cooldowns.keys():
 		_cooldowns[s] = maxf(_cooldowns[s] - delta, 0.0)
@@ -361,12 +359,7 @@ func _consume_trigger_commands(commands: Array[Dictionary], action: StringName, 
 				if source.water_shot_alternate_redirect and event.alternate:
 					if event.get("fresh", just_pressed): release_water_shots(source)
 					continue
-				if source.cast_mode() == Spell.CastMode.SEISMIC and source.seismic_passive:
-					if not event.get("fresh", just_pressed): continue
-					# Off is always immediate, independent of cooldown.
-					if seismic_active(source):
-						reset_seismic()
-						continue
+
 				var payload := source.trigger_payload(event.mode, event.alternate)
 				if _redirect_gate(payload, event.get("fresh", just_pressed)): continue
 				if cooldown_remaining(source) <= 0.0:
@@ -662,11 +655,7 @@ func _cast_spell(spell: Spell, cast_owner: Spell = null) -> void:
 	# range). Its cooldown is the Rhythm combo's reduced one when it applies.
 	match spell.cast_mode():
 		Spell.CastMode.SEISMIC:
-			if spell.seismic_passive:
-				reset_seismic()
-				_seismic_aura = SeismicSense.spawn(self, spell)
-			else:
-				SeismicSense.spawn(self, spell)
+			SeismicSense.spawn(self, spell)
 		Spell.CastMode.HOOK:
 			if spell.hook_anchor_mode:
 				HookAnchorPair.place(get_tree().current_scene, get_parent(), spell, cast_pos, aim_point())
@@ -794,15 +783,9 @@ func _spawn_hook(spell: Spell, dir: Vector2, cast_pos: Vector2, credit: Spell) -
 	get_tree().current_scene.add_child(hook)
 	hook.global_position = cast_pos
 
-## #902: aura state is deliberately not part of progression/save carry.
+## #902/#908: effects are transient; saved resource paths and upgrade IDs stay stable.
 signal seismic_detected(spell: Spell, enemy: Enemy)
-var _seismic_aura: SeismicSense
-func seismic_active(spell: Spell) -> bool:
-	return is_instance_valid(_seismic_aura) and not _seismic_aura.is_queued_for_deletion() and _seismic_aura.spell == spell
-
 func reset_seismic() -> void:
 	if is_inside_tree():
 		for effect in get_tree().get_nodes_in_group("seismic_effects"):
 			if effect.caster == self: effect.stop()
-	if is_instance_valid(_seismic_aura): _seismic_aura.stop()
-	_seismic_aura = null

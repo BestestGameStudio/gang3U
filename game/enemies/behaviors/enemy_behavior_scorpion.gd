@@ -303,3 +303,6 @@ func extend_miss_stun() -> void:
 
 func charge_windup_duration() -> float:
 	return INITIAL_CHARGE_WINDUP if _initial_charge else CHARGE_WINDUP_TIME
+
+func is_alerted(enemy: Enemy) -> bool:
+	return state != State.BURIED

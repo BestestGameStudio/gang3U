@@ -416,3 +416,6 @@ func _sync_line(enemy: Enemy) -> void:
 		return
 	var out := state == State.CAST or state == State.HOOKED or (state == State.RECOVER and hook_pos.distance_to(rod_tip(enemy)) > 1.0)
 	line.set_line(out, rod_tip(enemy), hook_pos, state == State.HOOKED)
+
+func is_alerted(enemy: Enemy) -> bool:
+	return engaged or state != State.APPROACH or (_last_hp >= 0 and enemy.hp < _last_hp)

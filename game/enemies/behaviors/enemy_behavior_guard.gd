@@ -96,3 +96,6 @@ func _walk_to(enemy: Enemy, at: Vector2, speed: float, delta: float) -> bool:
 	enemy.velocity = _walk_path.steer(enemy.terrain, enemy.global_position, enemy.velocity, walk, at, speed, delta, enemy.can_swim)
 	enemy.self_move_and_slide()
 	return arrived
+
+func is_alerted(enemy: Enemy) -> bool:
+	return engaged or (_last_hp >= 0 and enemy.hp < _last_hp) or enemy.is_rallied()

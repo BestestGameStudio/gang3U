@@ -48,3 +48,7 @@ func physics_step(enemy: Enemy, _target, dt: float) -> void:
   _contact_timer = enemy.contact_cooldown
 func debug_state_text() -> String:
  return "DESERT SQUAD"
+
+func is_alerted(enemy: Enemy) -> bool:
+ var squad := enemy.get_parent() as DesertMustacheGroup
+ return squad != null and squad.state != DesertMustacheGroup.State.TRAVEL

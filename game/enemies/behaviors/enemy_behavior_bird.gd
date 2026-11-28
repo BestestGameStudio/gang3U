@@ -297,3 +297,6 @@ func state_name() -> String:
 ## Harness introspection: current visual altitude.
 func altitude() -> float:
 	return _altitude
+
+func is_alerted(enemy: Enemy) -> bool:
+	return state != LEAVE and super.is_alerted(enemy)

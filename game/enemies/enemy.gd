@@ -503,41 +503,33 @@ func _spawn_boss_relic_drop() -> void:
 
 ## #902: independent pulse deadlines and live aura sources. No AI sees this.
 var _seismic_until := 0.0
-var _seismic_crit_until := 0.0
 var _seismic_clock := 0.0
-var _seismic_auras: Dictionary = {}
+var _seismic_bonuses: Array[Dictionary] = []
 var _seismic_views: Array[SeismicRevealSprite] = []
 
-func seismic_pulse(seconds: float, crit_bonus: float = 0.0) -> void:
+func seismic_pulse(seconds: float, crit_bonus: float = 0.0, unalerted_bonus: float = 0.0) -> void:
 	_seismic_until = maxf(_seismic_until, _seismic_clock + seconds)
-	if crit_bonus > 0.0: _seismic_crit_until = maxf(_seismic_crit_until, _seismic_clock + seconds)
+	if crit_bonus > 0.0 or unalerted_bonus > 0.0:
+		_seismic_bonuses.append({"until": _seismic_clock + seconds, "crit": crit_bonus, "unalerted": unalerted_bonus})
 
-func seismic_aura(source: Node, crit_bonus: float) -> void:
-	_seismic_auras[source.get_instance_id()] = {"source": weakref(source), "crit": crit_bonus}
-
-func seismic_remove_aura(source: Node) -> void:
-	_seismic_auras.erase(source.get_instance_id())
+func is_alerted() -> bool:
+	return _behavior != null and _behavior.is_alerted(self)
 
 func seismic_revealed() -> bool:
-	if hp <= 0: return false
-	if _seismic_until > _seismic_clock: return true
-	for entry in _seismic_auras.values():
-		var source = entry.source.get_ref()
-		if source != null and source.affects(self): return true
-	return false
+	return hp > 0 and _seismic_until > _seismic_clock
 
 func seismic_crit_chance() -> float:
-	var bonus := 0.20 if _seismic_crit_until > _seismic_clock else 0.0
-	for entry in _seismic_auras.values():
-		var source = entry.source.get_ref()
-		if source != null and source.affects(self): bonus = maxf(bonus, float(entry.crit))
-	return bonus if seismic_revealed() else 0.0
+	if not seismic_revealed(): return 0.0
+	var bonus := 0.0
+	for entry in _seismic_bonuses:
+		if entry.until > _seismic_clock:
+			bonus = maxf(bonus, float(entry.crit) + (float(entry.unalerted) if not is_alerted() else 0.0))
+	return bonus
 
 func _seismic_tick(delta: float) -> void:
 	_seismic_clock += delta
-	for id in _seismic_auras.keys():
-		var source = _seismic_auras[id].source.get_ref()
-		if source == null or source.is_queued_for_deletion(): _seismic_auras.erase(id)
+	for index in range(_seismic_bonuses.size() - 1, -1, -1):
+		if _seismic_bonuses[index].until <= _seismic_clock: _seismic_bonuses.remove_at(index)
 	var reveal := seismic_revealed()
 	if reveal and _seismic_views.is_empty(): _seismic_collect_sprites(self)
 	for view in _seismic_views:

@@ -9,8 +9,10 @@ static func for_spell(s: Spell) -> String:
 	if s == null:
 		return ""
 	if s.cast_mode() == Spell.CastMode.SEISMIC:
-		var description := "Toggle an aura that eases out to %dpx over %ss. Detection grows with its edge. Reveal ends on leaving it or toggling off." % [int(s.seismic_radius), s.seismic_expand_seconds] if s.seismic_passive else "Pulse eases out to %dpx over %ss from the cast point. Detects only during expansion. All reveals end with the last wave at 4.2s after cast. %ss cooldown." % [int(s.seismic_radius), s.seismic_expand_seconds, s.cooldown]
-		return description + (" Revealed enemies have +20 percentage points incoming crit chance." if s.seismic_crit_bonus > 0 else "")
+		var description := "%dpx pulse, %ss eased sweep. Detects only during expansion. All reveals end at %ss. Cooldown %ss." % [int(s.seismic_radius), s.seismic_expand_seconds, s.seismic_duration, s.cooldown]
+		if s.seismic_crit_bonus > 0.0: description += " Revealed targets: +%dpp incoming crit." % roundi(s.seismic_crit_bonus * 100.0)
+		if s.seismic_unalerted_crit_bonus > 0.0: description += " Unalerted: another +%dpp, checked each hit." % roundi(s.seismic_unalerted_crit_bonus * 100.0)
+		return description
 	if s.cast_mode() == Spell.CastMode.HOOK:
 		if s.hook_anchor_mode or s.alternate_spell != null:
 			return "Primary reels a bunch to you and stuns1.5s. Ctrl + fire places up to3fixed anchor/lure pairs. Lures taunt every5s; a caught lure reels with its enemy and the pair disappears on arrival. Deals no damage."

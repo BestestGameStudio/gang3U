@@ -349,3 +349,6 @@ func _walkable(map: TerrainMap, p: Vector2, can_swim: bool) -> bool:
 	if can_swim:
 		return map.tile_type_at(p) != TerrainTypes.OBSTACLE
 	return map.is_walkable_at(p)
+
+func is_alerted(enemy: Enemy) -> bool:
+	return _state != State.IDLE

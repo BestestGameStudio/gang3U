@@ -36,3 +36,8 @@ func debug_state_text() -> String:
 ## in Enemy or changing the behavior's own timer/movement contract.
 func is_stunned() -> bool:
 	return false
+
+## Combat awareness query only; never advances or changes the AI.
+func is_alerted(enemy: Enemy) -> bool:
+	var target = enemy._resolve_target()
+	return target != null and is_instance_valid(target) and target.hp > 0

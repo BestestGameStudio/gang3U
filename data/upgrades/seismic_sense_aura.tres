@@ -11,7 +11,7 @@ goal = 10
 [resource]
 script = ExtResource("1")
 id = &"seismic_sense_aura"
-display_name = "Resonant Aura"
+display_name = "Critical Resonance"
 source_spell = ExtResource("2")
 result_spell = ExtResource("3")
 tier = 1
