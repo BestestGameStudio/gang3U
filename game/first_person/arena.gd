@@ -94,14 +94,17 @@ func _ready() -> void:
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_hud.configure(LOADOUT, BOSS.max_hp)
+	_hud.configure(LOADOUT, BOSS.max_hp, "Forest Raptor")
 	_update_hud()
 
 func _input(event: InputEvent) -> void:
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER:
+		if event.physical_keycode == KEY_M:
+			get_viewport().set_input_as_handled()
+			_hud.open_fight_menu()
+		elif (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER) and not get_viewport().gui_get_focus_owner() is Button:
 			get_viewport().set_input_as_handled()
 			_resume_or_retry()
 
@@ -362,6 +365,7 @@ func _update_hud() -> void:
 				status = "Paused" if _has_started else "Forest Raptor"
 	_hud.present(
 		_player_health, boss_health, _cooldowns, _selected_slot, _dash_cooldown_left / DASH_COOLDOWN,
-		_hurt_left, _cast_flash_left, _hit_confirm_left, _counter_left > 0.0, _run == Run.APPROACH,
+		_hurt_left, _cast_flash_left, _hit_confirm_left, "Forest Raptor",
+		"COUNTER LANDED" if _counter_left > 0.0 else "Land a spell hit on cyan", _run == Run.APPROACH,
 		status, _run == Run.WON or _run == Run.LOST
 	)

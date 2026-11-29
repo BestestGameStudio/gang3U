@@ -1,5 +1,6 @@
 extends Control
 
+const FIGHT_MENU := "res://game/first_person/launch_menu.tscn"
 const FONT := preload("res://assets/fonts/m5x7/m5x7.ttf")
 const PAPER := Color("#e2e9e7")
 const MUTED := Color("#a8bec5")
@@ -22,13 +23,16 @@ var _dash: float
 var _hurt: float
 var _cast: float
 var _hit: float
-var _counter: bool
+var _boss_title: String
+var _combat_hint: String
 var _approach: bool
 var _status: String
 var _finished: bool
 var _width: float
 var _height: float
 var _sound_controls: HBoxContainer
+var _fight_menu_button: Button
+var _encounter_title: String
 var _volume_slider: HSlider
 var _volume_value: Label
 var _mute_button: Button
@@ -40,10 +44,12 @@ func _ready() -> void:
 	_last_audible_volume = _volume if _volume > 0.0 else SettingsPanel.load_last_audible_master_volume(settings_path)
 	SettingsPanel.apply_master_volume(_volume)
 	_build_sound_controls()
+	_build_fight_menu_button()
 	resized.connect(_layout_sound_controls)
 	_layout_sound_controls()
 
-func configure(spells: Array[Spell], boss_max_health: int) -> void:
+func configure(spells: Array[Spell], boss_max_health: int, encounter_title: String) -> void:
+	_encounter_title = encounter_title
 	_boss_max_health = boss_max_health
 	_spells = spells
 	for spell in spells:
@@ -52,7 +58,7 @@ func configure(spells: Array[Spell], boss_max_health: int) -> void:
 			icon = spell.icon_frames.get_frame_texture(StringName(String(spell.icon_prefix) + "_base"), 0)
 		_icons.append(icon)
 
-func present(health: int, boss_health: int, cooldowns: PackedFloat32Array, selected: int, dash: float, hurt: float, cast_flash: float, hit_flash: float, counter: bool, approach: bool, status: String, finished: bool) -> void:
+func present(health: int, boss_health: int, cooldowns: PackedFloat32Array, selected: int, dash: float, hurt: float, cast_flash: float, hit_flash: float, boss_title: String, combat_hint: String, approach: bool, status: String, finished: bool) -> void:
 	_hp = health
 	_boss_hp = boss_health
 	_cooldowns = cooldowns
@@ -61,11 +67,13 @@ func present(health: int, boss_health: int, cooldowns: PackedFloat32Array, selec
 	_hurt = hurt
 	_cast = cast_flash
 	_hit = hit_flash
-	_counter = counter
+	_boss_title = boss_title
+	_combat_hint = combat_hint
 	_approach = approach
 	_status = status
 	_finished = finished
 	_sound_controls.visible = not status.is_empty()
+	_fight_menu_button.visible = _sound_controls.visible
 	queue_redraw()
 
 func _draw() -> void:
@@ -79,7 +87,8 @@ func _draw() -> void:
 	if _boss_hp > 0 and not _finished:
 		_boss_bar(center.x)
 	elif _approach and _status.is_empty():
-		_text("Walk into the clearing", Vector2(center.x, 42), 24, PAPER, true)
+		var destination := "the clearing" if _encounter_title == "Forest Raptor" else "the sanctum"
+		_text("Walk into " + destination, Vector2(center.x, 42), 24, PAPER, true)
 	if _status.is_empty():
 		_crosshair(center)
 	_player_bar()
@@ -92,10 +101,10 @@ func _draw() -> void:
 func _boss_bar(center_x: float) -> void:
 	var frame := Rect2(center_x - 176.0, 26.0, 352.0, 62.0)
 	_panel(frame)
-	_text("Forest Raptor", Vector2(center_x, frame.position.y + 25.0), 26, PAPER, true)
+	_text(_boss_title, Vector2(center_x, frame.position.y + 25.0), 26, PAPER, true)
 	_meter(Rect2(frame.position + Vector2(11, 36), Vector2(330, 9)), float(_boss_hp) / _boss_max_health, Color("#cf7956"))
-	var message := "COUNTER LANDED" if _counter else "Land a spell hit on cyan"
-	_text(message, Vector2(center_x, frame.end.y + 22.0), 21, Color("#86ef9a") if _counter else CYAN, true)
+	var hint_color := Color("#86ef9a") if _combat_hint == "COUNTER LANDED" else CYAN
+	_text(_combat_hint, Vector2(center_x, frame.end.y + 22.0), 21, hint_color, true)
 
 func _player_bar() -> void:
 	var frame := Rect2(22, _height - 83, 169, 61)
@@ -140,10 +149,10 @@ func _crosshair(center: Vector2) -> void:
 
 func _menu(center: Vector2) -> void:
 	draw_rect(Rect2(0.0, 0.0, _width, _height), Color(0.02, 0.045, 0.07, 0.43))
-	var frame := Rect2(center - Vector2(230.0, 119.0), Vector2(460.0, 257.0))
+	var frame := Rect2(center - Vector2(230.0, 119.0), Vector2(460.0, 309.0))
 	_panel(frame, Color("#698891"))
 	_text(_status, center + Vector2(0, -57), 44, PAPER, true)
-	var action := "play" if _status == "Forest Raptor" else "resume"
+	var action := "play" if _status == _encounter_title else "resume"
 	if _finished:
 		action = "retry"
 	_text("Click or press Enter to " + action, center + Vector2(0, -14), 25, CYAN, true)
@@ -194,11 +203,27 @@ func _build_sound_controls() -> void:
 	_sound_controls.add_child(_mute_button)
 	_sync_sound_controls()
 
+func _build_fight_menu_button() -> void:
+	_fight_menu_button = Button.new()
+	_fight_menu_button.name = "FightMenuButton"
+	_fight_menu_button.text = "M   Fight menu"
+	_fight_menu_button.add_theme_font_size_override("font_size", 21)
+	UiStyle.style_button(_fight_menu_button, BORDER)
+	_fight_menu_button.pressed.connect(open_fight_menu)
+	add_child(_fight_menu_button)
+
+func open_fight_menu() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file(FIGHT_MENU)
+
 func _layout_sound_controls() -> void:
 	var scale_factor := _hud_scale()
 	_sound_controls.scale = Vector2.ONE * scale_factor
 	_sound_controls.position = size * 0.5 + Vector2(-194, 86) * scale_factor
 	_sound_controls.size = Vector2(388, 34)
+	_fight_menu_button.scale = Vector2.ONE * scale_factor
+	_fight_menu_button.position = size * 0.5 + Vector2(-82, 138) * scale_factor
+	_fight_menu_button.size = Vector2(164, 34)
 
 func _hud_scale() -> float:
 	return maxf(0.5, minf(size.x / 960.0, size.y / 640.0))

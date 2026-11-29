@@ -11,8 +11,8 @@ config_version=5
 [application]
 
 config/name="gangU"
-config/description="First-person spell combat in the Forest Raptor arena."
-run/main_scene="res://game/first_person/arena.tscn"
+config/description="First-person spell combat in Sunbound Sanctum and the Forest Raptor arena."
+run/main_scene="res://game/first_person/launch_menu.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
 [debug]
