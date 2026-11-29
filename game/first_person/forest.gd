@@ -3,6 +3,7 @@ extends Node3D
 const GRASS := preload("res://assets/sprites/terrain/dualgrid_variants_grass.png")
 const FOREST_WALL := preload("res://assets/sprites/forest/forest-wall.png")
 const FOREST_CANOPY := preload("res://assets/sprites/forest/back-row.png")
+const SIGN_FONT := preload("res://assets/fonts/m5x7/m5x7.ttf")
 const UNDERGROWTH: Array[Texture2D] = [
 	preload("res://assets/sprites/terrain/tallgrass_1.png"),
 	preload("res://assets/sprites/terrain/tallgrass_2.png"),
@@ -118,6 +119,67 @@ func tick(delta: float, in_combat: bool) -> void:
 	_light_energy = move_toward(_light_energy, 1.74 if in_combat else 1.35, delta * 0.85)
 	_lantern.light_energy = _light_energy
 	_environment.fog_density = move_toward(_environment.fog_density, 0.039 if in_combat else 0.024, delta * 0.03)
+
+static func add_gateway(parent: Node3D, point: Vector3, yaw: float, is_exit := false) -> void:
+	var gateway := Node3D.new()
+	gateway.name = "ForestGateway"
+	gateway.position = point
+	gateway.rotation.y = yaw
+	parent.add_child(gateway)
+
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color("#453b2c")
+	var foliage := StandardMaterial3D.new()
+	foliage.albedo_color = Color("#233e32")
+	var crown := CylinderMesh.new()
+	crown.top_radius = 0.15
+	crown.bottom_radius = 1.22
+	crown.height = 3.1
+	crown.radial_segments = 7
+	var trunk := CylinderMesh.new()
+	trunk.top_radius = 0.19
+	trunk.bottom_radius = 0.29
+	trunk.height = 3.2
+	trunk.radial_segments = 7
+	for side: float in [-1.0, 1.0]:
+		for index in 6:
+			var position := Vector3(side * (1.8 + index * 1.2), 0.0, -0.37 * (index % 3))
+			var height := 0.86 + 0.08 * (index % 4)
+			_gateway_mesh(gateway, trunk, wood, position + Vector3.UP * 1.6 * height).scale.y = height
+			_gateway_mesh(gateway, crown, foliage, position + Vector3.UP * 2.68 * height).scale.y = height
+			_gateway_mesh(gateway, crown, foliage, position + Vector3.UP * 3.77 * height).scale = Vector3(0.78, height, 0.78)
+
+	var sign_back := BoxMesh.new()
+	sign_back.size = Vector3(2.93, 0.50, 0.18)
+	_gateway_mesh(gateway, sign_back, wood, Vector3(0.0, 2.68, 0.0))
+	var sign := Label3D.new()
+	sign.text = "To the Overworld" if is_exit else "Forest Entrance"
+	sign.font = SIGN_FONT
+	sign.font_size = 72
+	sign.outline_size = 10
+	sign.pixel_size = 0.0029
+	sign.modulate = Color("#ecdfb6")
+	sign.position = Vector3(0.0, 2.68, 0.102)
+	gateway.add_child(sign)
+
+	if not is_exit:
+		for side: float in [-1.0, 1.0]:
+			var wall := StaticBody3D.new()
+			wall.position = Vector3(side * 4.96, 1.46, -0.47)
+			var barrier := BoxShape3D.new()
+			barrier.size = Vector3(7.3, 3.2, 1.04)
+			var collision := CollisionShape3D.new()
+			collision.shape = barrier
+			wall.add_child(collision)
+			gateway.add_child(wall)
+
+static func _gateway_mesh(parent: Node3D, shape: Mesh, material: Material, point: Vector3) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = shape
+	mesh.material_override = material
+	mesh.position = point
+	parent.add_child(mesh)
+	return mesh
 
 func _forest_band(row: int, index: int) -> Sprite3D:
 	var trees := Sprite3D.new()

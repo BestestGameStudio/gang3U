@@ -2,6 +2,7 @@ extends Node3D
 
 const ENCOUNTER := preload("res://game/first_person/sandstone_encounter.gd")
 const HUD := preload("res://game/first_person/hud.gd")
+const TRAVEL := preload("res://game/first_person/overworld_travel.gd")
 const PIXELS_PER_METER := 40.0
 const FIRE_CAST := preload("res://assets/audio/sfx/fireball_cast_soft.ogg")
 const IMPACT := preload("res://assets/audio/sfx/fireball_impact.ogg")
@@ -66,6 +67,12 @@ var _player_sound := AudioStreamPlayer.new()
 var _hud := HUD.new()
 
 func _ready() -> void:
+	var arrival := TRAVEL.arena_pose(get_tree(), TRAVEL.SUNBOUND)
+	var from_overworld := not arrival.is_empty()
+	if from_overworld:
+		_player.position = arrival["arena_position"]
+		_player.rotation.y = arrival["arena_yaw"]
+		_has_started = true
 	_camera.position.y = PLAYER_EYE_HEIGHT
 	_camera.rotation.x = _pitch
 	$Grounds.build(ARENA_RADIUS)
@@ -84,7 +91,9 @@ func _ready() -> void:
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_hud.configure(LOADOUT, ENCOUNTER.MAX_HEALTH, "Sunbound Sanctum")
+	_hud.configure(LOADOUT, ENCOUNTER.MAX_HEALTH, "Sunbound Sanctum", from_overworld)
+	if from_overworld:
+		_start_encounter()
 	_update_hud()
 
 func _input(event: InputEvent) -> void:

@@ -35,14 +35,23 @@ alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.89, 0.92, 0.91, 1)
 theme_override_font_sizes/font_size = 46
-text = "Choose a fight"
+text = "gangU"
 horizontal_alignment = 1
+
+[node name="OverworldButton" type="Button" parent="Center/Choices"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 66)
+layout_mode = 2
+focus_neighbor_top = NodePath("../RaptorButton")
+focus_neighbor_bottom = NodePath("../SunboundButton")
+theme_override_font_sizes/font_size = 31
+text = "Explore the Overworld"
 
 [node name="SunboundButton" type="Button" parent="Center/Choices"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 66)
 layout_mode = 2
-focus_neighbor_top = NodePath("../RaptorButton")
+focus_neighbor_top = NodePath("../OverworldButton")
 focus_neighbor_bottom = NodePath("../RaptorButton")
 theme_override_font_sizes/font_size = 31
 text = "Sunbound Sanctum"
@@ -52,6 +61,6 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 66)
 layout_mode = 2
 focus_neighbor_top = NodePath("../SunboundButton")
-focus_neighbor_bottom = NodePath("../SunboundButton")
+focus_neighbor_bottom = NodePath("../OverworldButton")
 theme_override_font_sizes/font_size = 31
 text = "Forest Raptor"

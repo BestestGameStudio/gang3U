@@ -1,18 +1,20 @@
 extends Control
 
-const SUNBOUND := "res://game/first_person/sandstone_arena.tscn"
-const RAPTOR := "res://game/first_person/arena.tscn"
+const TRAVEL := preload("res://game/first_person/overworld_travel.gd")
 
+@onready var _overworld: Button = %OverworldButton
 @onready var _sunbound: Button = %SunboundButton
 @onready var _raptor: Button = %RaptorButton
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_style_choice(_overworld, Color("#dce2a8"))
 	_style_choice(_sunbound, Color("#eab981"))
 	_style_choice(_raptor, Color("#9ac8b0"))
-	_sunbound.pressed.connect(_launch.bind(SUNBOUND))
-	_raptor.pressed.connect(_launch.bind(RAPTOR))
-	_sunbound.grab_focus()
+	_overworld.pressed.connect(_launch.bind(TRAVEL.WORLD))
+	_sunbound.pressed.connect(_launch.bind(TRAVEL.SUNBOUND))
+	_raptor.pressed.connect(_launch.bind(TRAVEL.RAPTOR))
+	_overworld.grab_focus()
 
 func _launch(scene: String) -> void:
 	get_tree().change_scene_to_file(scene)
