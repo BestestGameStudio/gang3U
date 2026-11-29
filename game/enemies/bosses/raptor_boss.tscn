@@ -1,0 +1,46 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://game/enemies/enemy_base.tscn" id="base"]
+[ext_resource type="Resource" path="res://data/enemies/raptor_boss.tres" id="definition"]
+[ext_resource type="SpriteFrames" path="res://data/sprites/raptor_frames.tres" id="frames"]
+[ext_resource type="Script" path="res://game/enemies/raptor_counter_cue.gd" id="counter_cue"]
+
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/raptor_roar.wav" id="roar"]
+
+[sub_resource type="CircleShape2D" id="body"]
+radius = 24.0
+
+[node name="RaptorBoss" instance=ExtResource("base")]
+definition = ExtResource("definition")
+
+[node name="Shadow" parent="." index="0"]
+position = Vector2(0, 14)
+scale = Vector2(1.8, 1.8)
+color = Color(0, 0, 0, 0.46)
+polygon = PackedVector2Array(-17, 0, -11, -5, 0, -7, 11, -5, 17, 0, 11, 5, 0, 7, -11, 5)
+
+[node name="Sprite" parent="." index="1"]
+modulate = Color(1.65, 1.55, 1.45, 1)
+texture_filter = 1
+position = Vector2(0, -18)
+scale = Vector2(1.8, 1.8)
+sprite_frames = ExtResource("frames")
+animation = &"idle_s"
+move_animation = &"run"
+burst_color = Color(0.70, 0.45, 0.27, 1)
+
+[node name="CollisionShape2D" parent="." index="2"]
+shape = SubResource("body")
+
+[node name="CounterCue" type="Node2D" parent="." index="3"]
+z_index = 6
+script = ExtResource("counter_cue")
+
+[node name="RoarAudio" type="AudioStreamPlayer2D" parent="." index="4"]
+stream = ExtResource("roar")
+volume_db = -6.0
+max_distance = 750.0
+
+[node name="RoarTimer" type="Timer" parent="." index="5"]
+process_callback = 0
+one_shot = true

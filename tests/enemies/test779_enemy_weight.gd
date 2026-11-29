@@ -8,7 +8,7 @@ const EXPECTED := {
  "overworld_fishy": 0.75, "overworld_guard": 1.0,
  "overworld_migrant": 1.0, "overworld_patrol": 1.0,
  "red_mustache": 1.0, "scorpion": 2.0, "slime": 1.5, "slime_guard": 1.5,
- "slime_patrol": 1.5, "wolf": 1.0,
+ "slime_patrol": 1.5, "wolf": 1.0, "raptor": 1.0, "raptor_boss": 5.0,
 }
 func check(ok: bool, label: String) -> void:
  print("[779] ", label, ": ", ok)
@@ -31,7 +31,7 @@ func _initialize() -> void:
   check(enemy._knockback == Vector2(500, 0), "weight does not scale knockback: " + key)
   enemy.free()
  check(count == EXPECTED.size(), "all definitions found")
- for scene in ["enemy", "enemy_red_mustache", "enemy_barricader", "enemy_bird", "enemy_fishy", "enemy_wolf", "enemy_slime", "enemy_scorpion", "bosses/mustache_warlord", "bosses/head_boss", "bosses/beast_boss", "bosses/defense_wave_boss"]:
+ for scene in ["enemy", "enemy_red_mustache", "enemy_barricader", "enemy_bird", "enemy_fishy", "enemy_wolf", "enemy_slime", "enemy_scorpion", "enemy_raptor", "bosses/raptor_boss", "bosses/mustache_warlord", "bosses/head_boss", "bosses/beast_boss", "bosses/defense_wave_boss"]:
   var packed := load("res://game/enemies/" + scene + ".tscn") as PackedScene
   var instance := packed.instantiate() as Enemy
   check(instance != null and instance.definition != null, "real scene definition: " + scene)

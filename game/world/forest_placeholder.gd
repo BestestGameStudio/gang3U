@@ -2,18 +2,14 @@ extends Node2D
 ## Same painted grass shader as the overworld, under a scene-local night tint.
 const GROUND_SHADER := preload("res://game/world/terrain/ground_paint.gdshader")
 const NIGHT := Color(0.30, 0.33, 0.55) # Existing DayNightClock midnight key.
-# Extends well past the unchanged walk bounds so no floor-panel edge is visible.
 const PAINT_RECT := Rect2(-8192, -8192, 16384, 16384)
+
+var _paint_rect := PAINT_RECT
+
 func _ready() -> void:
  texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
  var night := get_parent().get_node("PermanentNight") as CanvasModulate
  night.color = NIGHT
- var terrain := get_parent().get_node("Terrain") as TerrainMap
- var cells := {}
- for y in range(-12,13):
-  for x in range(-16,17):
-   if abs(x)==16 or abs(y)==12:cells[Vector2i(x,y)]=TerrainTypes.OBSTACLE
- terrain.set_cells(cells)
  var mat := ShaderMaterial.new()
  mat.shader = GROUND_SHADER
  # The shared shader clamps type samples. A grass-only lattice keeps its
@@ -27,5 +23,14 @@ func _ready() -> void:
  mat.set_shader_parameter("relief",ImageTexture.create_from_image(flat))
  material = mat
  queue_redraw()
+
+func _process(_delta: float) -> void:
+ var view := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
+ if _paint_rect.encloses(view):
+  return
+ # Move the drawn rectangle without moving the shader's coordinate origin.
+ _paint_rect = Rect2(view.get_center() + PAINT_RECT.position, PAINT_RECT.size).merge(view)
+ queue_redraw()
+
 func _draw() -> void:
- draw_rect(PAINT_RECT,Color.WHITE)
+ draw_rect(_paint_rect, Color.WHITE)

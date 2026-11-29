@@ -26,7 +26,20 @@ func run() -> void:
  var mat := floor.material as ShaderMaterial
  check(mat.shader.resource_path=="res://game/world/terrain/ground_paint.gdshader","exact overworld ground shader reused")
  check(mat.get_shader_parameter("types").get_image().get_pixel(0,0).r==0.0,"grass-only lattice")
- check(floor.PAINT_RECT.encloses(Rect2(-2000,-2000,4000,4000)),"grass covers beyond walk bounds without panel edge")
+ var player := loader.player
+ player.global_position = Vector2(730, 0)
+ Input.action_press(&"move_right")
+ for i in 24:await physics_frame
+ Input.action_release(&"move_right")
+ check(player.global_position.x > 800.0, "player can walk through the old perimeter")
+ player.global_position = Vector2(20000, -16000)
+ var camera := main.get_node("FollowCamera") as Camera2D
+ camera.global_position = player.global_position
+ camera.force_update_scroll()
+ for i in 3:await process_frame
+ var view := floor.get_global_transform_with_canvas().affine_inverse() * root.get_visible_rect()
+ check(view.get_center().distance_to(player.global_position) < 1.0, "camera reached the distant field")
+ check(floor._paint_rect.encloses(view), "painted grass covers the view beyond the old grass rectangle")
  for time in [0.0,0.18,0.29,0.5,0.72,0.9]:
   clock.time_of_day=time
   await process_frame

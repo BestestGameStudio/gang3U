@@ -113,3 +113,10 @@ no added gain, pitch change or looping. Spatial attenuation applies.
 Provenance correction in #602: earlier cast/hurt 128kbps descriptions were
 wrong. Verified HQ preview metadata above replaces those claims; approved
 WAV masters and shipped OGG bytes are unchanged. No account was created.
+
+# Forest raptor roar
+
+`raptor_roar.wav` is an original synthesized growl for the forest boss. A
+descending, irregular vocal tone passes through three formant bands and
+mixes with shaped breath noise. The one-second mono cue plays once at the
+start of the roar.

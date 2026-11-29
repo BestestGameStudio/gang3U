@@ -14,8 +14,8 @@ extends AnimatedSprite2D
 ##   death                - played only by the detached corpse (spawn_corpse)
 ## The art faces RIGHT; flip_h mirrors it toward the target / travel.
 
-## Velocity below this reads as standing still (idle instead of walk).
-const WALK_THRESHOLD: float = 10.0
+## Velocity below this reads as standing still.
+const MOVE_THRESHOLD: float = 10.0
 ## Telegraph glow: pulse rate (rad/s) and the over-bright peak colour.
 const GLOW_RATE: float = 28.0
 const GLOW_COLOR: Color = Color(1.45, 1.6, 1.05) # bright but keeps the pixel detail
@@ -29,7 +29,8 @@ const HURT_INTERRUPTS: Array[StringName] = [&"", &"attack", &"hurt"]
 ## #476: 8-way sheets (the wolf art) carry one variant per animation per
 ## screen direction: idle_s/idle_se/idle_e/idle_ne/idle_n/idle_nw/idle_w/
 ## idle_sw, and the same suffixes for walk/attack/hurt/death/telegraph/
-## pounce. When idle_s exists the sprite plays the variant for the body's
+## pounce. Four-way sheets omit the diagonal rows. When idle_s exists
+## the sprite plays the variant for the body's
 ## travel direction and never mirrors; sheets without variants keep the
 ## flip_h behaviour above. Suffix for an octant of Vector2.angle().
 const DIR_SUFFIXES: Array[StringName] = [&"e", &"se", &"s", &"sw", &"w", &"nw", &"n", &"ne"]
@@ -41,6 +42,8 @@ const DIR_SUFFIXES: Array[StringName] = [&"e", &"se", &"s", &"sw", &"w", &"nw", 
 ## Warrior green by default, matching Enemy.SPRITE_BURST_COLOR).
 @export var burst_color: Color = Color(0.62, 0.9, 0.24)
 
+@export var move_animation: StringName = &"walk"
+
 var _action: StringName = &""
 var _hold: bool = false
 var _last_hp: int = -1
@@ -51,10 +54,13 @@ var _is_corpse: bool = false
 ## carries directional variants.
 var _facing: Vector2 = Vector2.RIGHT
 var _directional: bool = false
+var _octant_stride := 1
 
 func _ready() -> void:
 	animation_finished.connect(_on_animation_finished)
 	_directional = sprite_frames != null and sprite_frames.has_animation(&"idle_s")
+	if _directional and not sprite_frames.has_animation(&"idle_se"):
+		_octant_stride = 2
 	if _is_corpse:
 		play(_variant(&"death"))
 		return
@@ -95,7 +101,7 @@ func set_glow(on: bool) -> void:
 func _variant(base: StringName) -> StringName:
 	if not _directional or sprite_frames == null:
 		return base
-	var octant := int(round(_facing.angle() / (PI / 4.0))) & 7
+	var octant := (roundi(_facing.angle() / (PI / 4.0 * _octant_stride)) * _octant_stride) & 7
 	var name := StringName("%s_%s" % [base, DIR_SUFFIXES[octant]])
 	return name if sprite_frames.has_animation(name) else base
 
@@ -121,20 +127,17 @@ func _process(delta: float) -> void:
 	var body := get_parent() as CharacterBody2D
 	if body == null:
 		return
-	if _action == &"":
-		if _directional:
-			# 8-way art: pick the variant for the travel direction; a standing
-			# wolf keeps its last facing (the telegraph aims it).
-			if body.velocity.length() > WALK_THRESHOLD:
-				_facing = body.velocity
-			var loco := _variant(&"walk" if body.velocity.length() > WALK_THRESHOLD else &"idle")
-			if animation != loco or not is_playing():
-				play(loco)
-		else:
-			face(body.velocity.x)
-			var loco: StringName = &"walk" if body.velocity.length() > WALK_THRESHOLD else &"idle"
-			if animation != loco or not is_playing():
-				play(loco)
+	if _action != &"":
+		return
+	var moving := body.velocity.length() > MOVE_THRESHOLD
+	if _directional:
+		if moving:
+			_facing = body.velocity
+	else:
+		face(body.velocity.x)
+	var loco := _variant(move_animation if moving else &"idle")
+	if animation != loco or not is_playing():
+		play(loco)
 
 func _on_health_changed(current: int, _max_hp: int) -> void:
 	# Enemies only ever lose HP; the first event (no previous value) is a hit.
@@ -156,6 +159,9 @@ func _on_animation_finished() -> void:
 ## frees itself, so the Enemy can keep its free-on-death contract (#5/#110).
 ## Deferred add (D14) into `parent` (the area), like the combat effects.
 static func spawn_corpse(src: EnemySprite, parent: Node) -> EnemySprite:
+	var death := src._variant(&"death")
+	if src.sprite_frames == null or not src.sprite_frames.has_animation(death):
+		return null
 	var c := EnemySprite.new()
 	c._is_corpse = true
 	c._facing = src._facing
@@ -168,7 +174,7 @@ static func spawn_corpse(src: EnemySprite, parent: Node) -> EnemySprite:
 	c.scale = src.global_scale
 	c.position = src.global_position
 	c.z_index = src.z_index
-	c.animation = src._variant(&"death")
+	c.animation = death
 	c.add_to_group(&"enemy_corpses")
 	parent.call_deferred("add_child", c)
 	return c

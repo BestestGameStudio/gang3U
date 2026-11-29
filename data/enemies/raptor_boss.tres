@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EnemyDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/enemies/enemy_definition.gd" id="definition"]
+[ext_resource type="Script" path="res://game/enemies/behaviors/enemy_behavior_raptor.gd" id="behavior"]
+
+[sub_resource type="Resource" id="raptor_behavior"]
+script = ExtResource("behavior")
+boss = true
+orbit_radius = 350.0
+charge_speed = 1100.0
+perception_radius = 275.0
+sidestep_speed = 620.0
+
+[resource]
+script = ExtResource("definition")
+max_hp = 500
+weight = 5.0
+speed = 430.0
+contact_damage = 18
+contact_range = 56.0
+behavior = SubResource("raptor_behavior")

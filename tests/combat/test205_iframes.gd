@@ -4,7 +4,7 @@ extends SceneTree
 ## (no HP change, no health_changed, no died, lethal included), OFF restores
 ## damage, heal and death unaffected, and a fresh Player instance starts OFF
 ## even after another instance left its window open.
-## Logic-only harness: no concrete spell exists, so there is no in-game trigger.
+## Timed grants and held spell phases expire independently.
 
 var failures := 0
 var _changes: Array[int] = []
@@ -85,6 +85,28 @@ func _initialize() -> void:
 	b.health_changed.connect(func(_cur, _max): b.heal(100) if b.hp == 0 else null)
 	b.apply_damage(9999)
 	_check(b._hurt_audio.play_count == count + 1, "synchronous revival cannot turn lethal hit into hurt cue")
+	b.grant_invulnerability(0.05)
+	b.grant_invulnerability(0.01)
+	b.set_invulnerable(true)
+	b.set_invulnerable(false)
+	var before := b.hp
+	b.apply_damage(10)
+	_check(b.hp == before, "releasing a held phase leaves timed protection active")
+	for i in 2:
+		await physics_frame
+	_check(b.is_invulnerable(), "a shorter grant does not cut the active window short")
+	for i in 4:
+		await physics_frame
+	b.apply_damage(10)
+	_check(b.hp == before - 10, "damage resumes after timed protection expires")
+
+	b.set_invulnerable(true)
+	b.grant_invulnerability(0.03)
+	for i in 4:
+		await physics_frame
+	_check(b.is_invulnerable(), "timed expiry leaves a held phase active")
+	b.set_invulnerable(false)
+	_check(not b.is_invulnerable(), "both protections can expire independently")
 	a.free()
 	b.free()
 

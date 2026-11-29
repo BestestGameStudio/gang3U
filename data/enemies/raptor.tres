@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EnemyDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/enemies/enemy_definition.gd" id="definition"]
+[ext_resource type="Script" path="res://game/enemies/behaviors/enemy_behavior_raptor.gd" id="behavior"]
+
+[sub_resource type="Resource" id="raptor_behavior"]
+script = ExtResource("behavior")
+
+[resource]
+script = ExtResource("definition")
+max_hp = 65
+speed = 400.0
+contact_damage = 11
+contact_range = 35.0
+behavior = SubResource("raptor_behavior")

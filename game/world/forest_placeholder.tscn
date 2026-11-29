@@ -1,9 +1,40 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=14 format=3]
 [ext_resource type="Script" path="res://game/world/forest_placeholder.gd" id="floor"]
 [ext_resource type="Script" path="res://game/world/forest_passage.gd" id="passage"]
 [ext_resource type="Script" path="res://game/world/terrain/terrain_map.gd" id="terrain"]
+[ext_resource type="Script" path="res://game/world/forest_raptor_encounter.gd" id="raptor_encounter"]
+[ext_resource type="Script" path="res://game/world/spawn_entry.gd" id="spawn_entry"]
+[ext_resource type="PackedScene" path="res://game/enemies/bosses/raptor_boss.tscn" id="boss"]
+[ext_resource type="PackedScene" path="res://game/enemies/enemy_raptor.tscn" id="raptor"]
+
+[sub_resource type="Resource" id="boss_entry"]
+script = ExtResource("spawn_entry")
+position = Vector2(0, -520)
+enemy = ExtResource("boss")
+
+[sub_resource type="Resource" id="left_entry"]
+script = ExtResource("spawn_entry")
+position = Vector2(-680, -290)
+enemy = ExtResource("raptor")
+
+[sub_resource type="Resource" id="right_entry"]
+script = ExtResource("spawn_entry")
+position = Vector2(680, -290)
+enemy = ExtResource("raptor")
+
 [sub_resource type="RectangleShape2D" id="exit"]
 size = Vector2(80, 24)
+[sub_resource type="StyleBoxFlat" id="bar_track"]
+bg_color = Color(0.12, 0.10, 0.08, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.47, 0.36, 0.24, 1)
+
+[sub_resource type="StyleBoxFlat" id="bar_fill"]
+bg_color = Color(0.81, 0.42, 0.21, 1)
+
 [node name="ForestPlaceholder" type="Node2D"]
 [node name="Terrain" type="Node2D" parent="."]
 visible = false
@@ -24,9 +55,36 @@ target_path = "res://game/world/overworld.tscn"
 arrival = Vector2(576, -1510)
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Return"]
 shape = SubResource("exit")
-[node name="TitleLayer" type="CanvasLayer" parent="."]
-[node name="Title" type="Label" parent="TitleLayer"]
-offset_left = 24.0
-offset_top = 210.0
-theme_override_font_sizes/font_size = 22
-text = "FOREST | Placeholder\nWalk south to return to the desert"
+[node name="RaptorEncounter" type="Node2D" parent="."]
+script = ExtResource("raptor_encounter")
+boss_entry = SubResource("boss_entry")
+pack_entries = Array[ExtResource("spawn_entry")]([SubResource("left_entry"), SubResource("right_entry")])
+
+[node name="FightHUD" type="CanvasLayer" parent="RaptorEncounter"]
+layer = 2
+visible = false
+
+[node name="Panel" type="VBoxContainer" parent="RaptorEncounter/FightHUD"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -145.0
+offset_top = 16.0
+offset_right = 145.0
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="BossName" type="Label" parent="RaptorEncounter/FightHUD/Panel"]
+theme_override_font_sizes/font_size = 26
+text = "Forest Raptor"
+horizontal_alignment = 1
+
+[node name="Health" type="ProgressBar" parent="RaptorEncounter/FightHUD/Panel"]
+custom_minimum_size = Vector2(0, 12)
+mouse_filter = 2
+theme_override_styles/background = SubResource("bar_track")
+theme_override_styles/fill = SubResource("bar_fill")
+show_percentage = false
+
+[node name="Controls" type="Label" parent="RaptorEncounter/FightHUD/Panel"]
+text = "Land a spell hit on cyan"
+horizontal_alignment = 1
