@@ -1,8 +1,8 @@
 # gangU
 
-2D top-down arcade shooter (Brawlstars-like). Single-player first, co-op after it works.
-Spells only, no weapons. Solo-Leveling-style gates: a hub, an overworld full of dungeon
-entrances, normal gates (retreat anytime) and red gates (clear-or-die).
+The `gangu-3d` branch opens in a first-person version of the Forest Raptor fight.
+Walk into the clearing to trigger the ambush, then defeat the Forest Raptor.
+The 2D overworld and its gates are available through their original scene.
 
 Design decisions and their code locations: [ARCHITECTURE.md](ARCHITECTURE.md).
 Contributor working agreements: [INSTINCT.md](INSTINCT.md). Agent notes: [CLAUDE.md](CLAUDE.md).
@@ -16,7 +16,9 @@ Contributor working agreements: [INSTINCT.md](INSTINCT.md). Agent notes: [CLAUDE
 
 - `project.godot` - project config and the shared input actions.
 - `export_presets.cfg` - Web export preset (see "Web export" below).
-- `game/core/main.tscn` - main scene (Player + FollowCamera). `game/core/main.gd` mounts every
+- `game/first_person/arena.tscn` is the launch scene on this branch. It mounts the first-person
+  camera, forest arena, spell combat, and Forest Raptor pack.
+- `game/core/main.tscn` is the original 2D main scene (Player + FollowCamera). `game/core/main.gd` mounts every
   run service in code (#512: `AreaLoader` mounts and swaps areas, `TravelService` owns
   fast/map travel, `MusicDirector` owns all music): overworld with outdoor hub services
   (`game/world/overworld.tscn`) <-> dungeons (`game/world/dungeon_*.tscn`).
@@ -28,21 +30,25 @@ Contributor working agreements: [INSTINCT.md](INSTINCT.md). Agent notes: [CLAUDE
 - `.github/workflows/` - web build/deploy, the test gate and the Claude agent jobs (ARCHITECTURE.md D20).
 - `build/` - local export output, git-ignored.
 
-## Controls
+## First-person controls
 
-| Input                     | Action                                   |
-|---------------------------|------------------------------------------|
-| W / A / S / D             | Move (`move_up/left/down/right`)         |
-| LMB, RMB, Q, E, R, F      | Cast the spell in slots 1-6              |
-| Space                     | Cast the equipped spell (`cast`)         |
-| Shift                     | Dash (`dash`)                            |
-| Tab                       | Equip / upgrade panel (does not pause)   |
-| M                         | Map                                      |
-| Esc                       | Settings                                 |
+| Input | Action |
+| --- | --- |
+| Click or Enter | Start, resume, or retry |
+| Mouse | Look and aim |
+| WASD | Move |
+| Left mouse button | Fire Ball |
+| Right mouse button | Mana Shot |
+| Q | Water Shot. Press again while the shot is flying to redirect it once. |
+| Space | Repeat the last selected spell |
+| Shift | Dash |
+| Esc | Pause and release the mouse |
 
-The movement, `cast` and `dash` actions live in `project.godot`; the slot keys are registered
-at runtime by `game/spells/spell_caster.gd`. Manual aim only, no aim assist; keyboard + mouse,
-trackpad friendly.
+Land a spell hit while a charging raptor is cyan to counter its bite.
+A counter against the boss triggers a roar and a sequence of close-range attacks.
+
+Press Esc to open the menu during a run. Change **Master volume** or select **Mute**.
+**Unmute** restores the previous volume, even after a restart.
 
 **Web export contract:**
 
@@ -59,8 +65,8 @@ trackpad friendly.
 
 ## Run (editor)
 
-Open the project and press F5. The game starts beside the shop, spell directory and bestiary in the overworld plains.
-Walk south to the beach, or head inland toward the abandoned village and northern desert.
+Open the project and press F5 to launch the Forest Raptor arena. Open
+`game/core/main.tscn` and press F6 to play the original 2D overworld.
 
 ## Web export (headless/CI)
 
@@ -84,7 +90,7 @@ cd build/web && python3 -m http.server 8123
 # open http://localhost:8123/
 ```
 
-The game must load into the hub with no console errors.
+The forest arena opens on the title screen. Click inside the game to capture the cursor.
 
 ## Testing
 

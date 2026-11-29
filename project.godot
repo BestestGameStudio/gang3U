@@ -11,8 +11,8 @@ config_version=5
 [application]
 
 config/name="gangU"
-config/description="2D top-down arcade shooter. Single-player first, co-op later. Spells only, no weapons."
-run/main_scene="res://game/core/main.tscn"
+config/description="First-person spell combat in the Forest Raptor arena."
+run/main_scene="res://game/first_person/arena.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
 [debug]
