@@ -11,6 +11,7 @@ var _distance_walked := 0.0
 
 @onready var _player := get_node_or_null("../../Player") as Player
 @onready var _terrain := $"../Terrain" as TerrainMap
+@onready var _darkness := $Darkness as Node2D
 @onready var _hud := $FightHUD as CanvasLayer
 @onready var _bar := $FightHUD/Panel/Health as ProgressBar
 
@@ -47,13 +48,18 @@ func _start() -> void:
 	spawner.spawned.connect(_on_spawned.bind(entries[0]))
 	spawner.spawn_initial()
 	OnHit.bus().hit_landed.connect(_on_spell_hit)
-	_hud.show()
 
 func _on_spawned(enemy: Enemy, entry: SpawnEntry, boss_spawn: SpawnEntry) -> void:
 	if entry == boss_spawn:
 		_update_health(enemy.hp, enemy.max_hp)
 		enemy.health_changed.connect(_update_health)
-		enemy.died.connect(_hud.hide)
+		enemy.died.connect(_hide_fight, CONNECT_ONE_SHOT)
+		_darkness.show()
+		_hud.show()
+
+func _hide_fight() -> void:
+	_darkness.hide()
+	_hud.hide()
 
 func _on_spell_hit(hit: HitEvent) -> void:
 	if hit.attacker != _player or _player.hp <= 0 or hit.spell == null or hit.hp_lost <= 0 or hit.killed:

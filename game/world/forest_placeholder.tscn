@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=19 format=3]
 [ext_resource type="Script" path="res://game/world/forest_placeholder.gd" id="floor"]
 [ext_resource type="Script" path="res://game/world/forest_passage.gd" id="passage"]
 [ext_resource type="Script" path="res://game/world/terrain/terrain_map.gd" id="terrain"]
@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://game/world/spawn_entry.gd" id="spawn_entry"]
 [ext_resource type="PackedScene" path="res://game/enemies/bosses/raptor_boss.tscn" id="boss"]
 [ext_resource type="PackedScene" path="res://game/enemies/enemy_raptor.tscn" id="raptor"]
+[ext_resource type="Script" path="res://game/world/forest_darkness.gd" id="darkness"]
+[ext_resource type="Shader" path="res://game/world/forest_darkness.gdshader" id="darkness_shader"]
 
 [sub_resource type="Resource" id="boss_entry"]
 script = ExtResource("spawn_entry")
@@ -21,6 +23,20 @@ enemy = ExtResource("raptor")
 script = ExtResource("spawn_entry")
 position = Vector2(680, -290)
 enemy = ExtResource("raptor")
+
+[sub_resource type="Resource" id="rear_left_entry"]
+script = ExtResource("spawn_entry")
+position = Vector2(-490, 460)
+enemy = ExtResource("raptor")
+
+[sub_resource type="Resource" id="rear_right_entry"]
+script = ExtResource("spawn_entry")
+position = Vector2(490, 460)
+enemy = ExtResource("raptor")
+
+[sub_resource type="ShaderMaterial" id="forest_darkness"]
+resource_local_to_scene = true
+shader = ExtResource("darkness_shader")
 
 [sub_resource type="RectangleShape2D" id="exit"]
 size = Vector2(80, 24)
@@ -58,7 +74,15 @@ shape = SubResource("exit")
 [node name="RaptorEncounter" type="Node2D" parent="."]
 script = ExtResource("raptor_encounter")
 boss_entry = SubResource("boss_entry")
-pack_entries = Array[ExtResource("spawn_entry")]([SubResource("left_entry"), SubResource("right_entry")])
+pack_entries = Array[ExtResource("spawn_entry")]([SubResource("left_entry"), SubResource("right_entry"), SubResource("rear_left_entry"), SubResource("rear_right_entry")])
+
+[node name="Darkness" type="Node2D" parent="RaptorEncounter"]
+visible = false
+z_index = 1900
+z_as_relative = false
+material = SubResource("forest_darkness")
+script = ExtResource("darkness")
+player_path = NodePath("../../../Player")
 
 [node name="FightHUD" type="CanvasLayer" parent="RaptorEncounter"]
 layer = 2

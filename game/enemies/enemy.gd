@@ -504,11 +504,13 @@ func _spawn_boss_relic_drop() -> void:
 ## #902: independent pulse deadlines and live aura sources. No AI sees this.
 var _seismic_until := 0.0
 var _seismic_clock := 0.0
+var _seismic_revealed_at := 0.0
 var _seismic_bonuses: Array[Dictionary] = []
 var _seismic_views: Array[SeismicRevealSprite] = []
 
 func seismic_pulse(seconds: float, crit_bonus: float = 0.0, unalerted_bonus: float = 0.0) -> void:
 	_seismic_until = maxf(_seismic_until, _seismic_clock + seconds)
+	_seismic_revealed_at = _seismic_clock
 	if crit_bonus > 0.0 or unalerted_bonus > 0.0:
 		_seismic_bonuses.append({"until": _seismic_clock + seconds, "crit": crit_bonus, "unalerted": unalerted_bonus})
 
@@ -533,7 +535,7 @@ func _seismic_tick(delta: float) -> void:
 	var reveal := seismic_revealed()
 	if reveal and _seismic_views.is_empty(): _seismic_collect_sprites(self)
 	for view in _seismic_views:
-		if reveal: view.refresh()
+		if reveal: view.refresh(_seismic_clock - _seismic_revealed_at)
 		else: view.hide()
 
 func _seismic_collect_sprites(node: Node) -> void:
