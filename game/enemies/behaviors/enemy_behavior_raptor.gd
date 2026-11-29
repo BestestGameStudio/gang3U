@@ -139,6 +139,9 @@ func try_spell_counter(enemy: Enemy, player: Player) -> void:
 		_start_roar(enemy, player)
 
 func _start_roar(enemy: Enemy, player: Player) -> void:
+	var camera := enemy.get_viewport().get_camera_2d() as FollowCamera
+	if camera != null:
+		camera.shake(7.0, ROAR_DURATION)
 	state = State.ROAR
 	enemy.velocity = Vector2.ZERO
 	enemy.sprite.face_direction(enemy.global_position.direction_to(player.global_position))

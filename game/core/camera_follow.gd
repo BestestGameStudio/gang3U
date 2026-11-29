@@ -25,6 +25,28 @@ var _base_zoom := Vector2.ONE
 var _focus_left := 0.0
 var _focus_tween: Tween = null
 
+# Offset-only shake never changes the follow/focus anchor or consumes gameplay RNG.
+var _shake_left := 0.0
+var _shake_duration := 1.0
+var _shake_strength := 0.0
+var _shake_rng := RandomNumberGenerator.new()
+
+func shake(strength: float, duration: float) -> void:
+	if strength <= 0.0 or duration <= 0.0:
+		return
+	_shake_strength = strength
+	_shake_duration = duration
+	_shake_left = duration
+
+func _tick_shake(delta: float) -> void:
+	_shake_left = maxf(0.0, _shake_left - delta)
+	if _shake_left <= 0.0:
+		offset = Vector2.ZERO
+		return
+	var amplitude := _shake_strength * _shake_left / _shake_duration
+	offset = Vector2(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0)) * amplitude
+
+
 func _ready() -> void:
 	make_current()
 	_base_zoom = zoom
@@ -62,6 +84,7 @@ func boss_focus(point: Vector2, amount: float, in_time: float, hold_time: float,
 	_focus_tween.tween_property(self, ^"zoom", _base_zoom, out_time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 func _physics_process(delta: float) -> void:
+	_tick_shake(delta)
 	if _focus_left > 0.0:
 		_focus_left = maxf(_focus_left - delta / maxf(Engine.time_scale, 0.001), 0.0)
 		return
