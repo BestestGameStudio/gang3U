@@ -3,6 +3,7 @@ extends Node3D
 const RAPTOR := preload("res://game/first_person/raptor.gd")
 const FOREST := preload("res://game/first_person/forest.gd")
 const HUD := preload("res://game/first_person/hud.gd")
+const TRAVEL := preload("res://game/first_person/overworld_travel.gd")
 const BOSS := preload("res://data/enemies/raptor_boss.tres")
 const PACK := preload("res://data/enemies/raptor.tres")
 const FIRE_CAST := preload("res://assets/audio/sfx/fireball_cast_soft.ogg")
@@ -17,6 +18,9 @@ const LOADOUT: Array[Spell] = [
 const ARENA_RADIUS := 16.0
 const WALK_SPEED := 4.0
 const START_DISTANCE := 4.0
+const OVERWORLD_START_DISTANCE := 8.0
+const FOREST_EXIT := Vector3(0.0, 0.0, 8.1)
+const FOREST_EXIT_HALF_WIDTH := 1.15
 const DASH_SPEED := 11.25
 const DASH_TIME := 0.09
 const DASH_COOLDOWN := 0.60
@@ -64,6 +68,7 @@ var _cast_flash_left: float
 var _hit_confirm_left: float
 var _pitch := 0.09
 var _has_started: bool
+var _from_overworld: bool
 var _fire_held: bool
 var _mana_held: bool
 var _repeat_held: bool
@@ -79,9 +84,16 @@ var _player_sound := AudioStreamPlayer.new()
 var _hud := HUD.new()
 
 func _ready() -> void:
+	var arrival := TRAVEL.arena_pose(get_tree(), TRAVEL.RAPTOR)
+	_from_overworld = not arrival.is_empty()
+	if _from_overworld:
+		_player.rotation.y = arrival["arena_yaw"]
+		_has_started = true
 	_camera.position.y = PLAYER_EYE_HEIGHT
 	_camera.rotation.x = _pitch
 	_forest.build(ARENA_RADIUS, _camera)
+	if _from_overworld:
+		FOREST.add_gateway(_forest, FOREST_EXIT, PI, true)
 	_impact_sound.stream = IMPACT
 	_impact_sound.volume_db = -12.0
 	_caster_sound.stream = FIRE_CAST
@@ -94,7 +106,7 @@ func _ready() -> void:
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_hud.configure(LOADOUT, BOSS.max_hp, "Forest Raptor")
+	_hud.configure(LOADOUT, BOSS.max_hp, "Forest Raptor", _from_overworld)
 	_update_hud()
 
 func _input(event: InputEvent) -> void:
@@ -167,8 +179,13 @@ func _physics_process(delta: float) -> void:
 	if _repeat_held and _selected_slot != 2:
 		_cast(_selected_slot)
 	_move_player(delta)
-	if _run == Run.APPROACH and _walked >= START_DISTANCE:
-		_start_encounter.call_deferred()
+	if _run == Run.APPROACH:
+		if _from_overworld and _player.position.z > FOREST_EXIT.z and absf(_player.position.x) < FOREST_EXIT_HALF_WIDTH:
+			_hud.open_fight_menu.call_deferred()
+			return
+		var start_distance := OVERWORLD_START_DISTANCE if _from_overworld else START_DISTANCE
+		if _walked >= start_distance:
+			_start_encounter.call_deferred()
 	for raptor in _raptors:
 		raptor.step(_player.position, delta, ARENA_RADIUS, WALK_SPEED)
 	_update_shots(delta)

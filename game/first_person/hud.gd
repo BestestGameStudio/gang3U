@@ -1,6 +1,6 @@
 extends Control
 
-const FIGHT_MENU := "res://game/first_person/launch_menu.tscn"
+const TRAVEL := preload("res://game/first_person/overworld_travel.gd")
 const FONT := preload("res://assets/fonts/m5x7/m5x7.ttf")
 const PAPER := Color("#e2e9e7")
 const MUTED := Color("#a8bec5")
@@ -32,6 +32,7 @@ var _width: float
 var _height: float
 var _sound_controls: HBoxContainer
 var _fight_menu_button: Button
+var _return_scene := TRAVEL.CHOOSER
 var _encounter_title: String
 var _volume_slider: HSlider
 var _volume_value: Label
@@ -48,10 +49,13 @@ func _ready() -> void:
 	resized.connect(_layout_sound_controls)
 	_layout_sound_controls()
 
-func configure(spells: Array[Spell], boss_max_health: int, encounter_title: String) -> void:
+func configure(spells: Array[Spell], boss_max_health: int, encounter_title: String, from_overworld := false) -> void:
 	_encounter_title = encounter_title
 	_boss_max_health = boss_max_health
 	_spells = spells
+	if from_overworld:
+		_return_scene = TRAVEL.WORLD
+		_fight_menu_button.text = "M   Overworld"
 	for spell in spells:
 		var icon := spell.icon
 		if icon == null:
@@ -214,7 +218,7 @@ func _build_fight_menu_button() -> void:
 
 func open_fight_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().change_scene_to_file(FIGHT_MENU)
+	get_tree().change_scene_to_file(_return_scene)
 
 func _layout_sound_controls() -> void:
 	var scale_factor := _hud_scale()
