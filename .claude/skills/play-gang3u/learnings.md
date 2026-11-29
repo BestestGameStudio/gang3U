@@ -1,3 +1,13 @@
+# play-gang3u: bots that beat the gang3U first-person bosses with real input
+
+| Fight | Bot | Notes | Practice | Result |
+|---|---|---|---|---|
+| Forest Raptor | `scripts/raptor_bot.gd` (default) | this file | `scripts/batch.sh NAME N` | ~5/6 wins |
+| Sunbound Sanctum | `scripts/sanctum_bot.gd` | `learnings-sanctum.md` | `BOT=sanctum_bot.gd scripts/batch.sh sanctum-NAME N` | 6/6 wins, 100 HP |
+
+`scripts/run.sh OUT [RES] [RECORD]` plays one attempt with `$BOT` (default `raptor_bot.gd`); `scripts/summary.py`
+summarises either bot's `result.json`; `scripts/post_discord.sh` posts a clip (only when asked).
+
 # gang3U Forest Raptor (first-person "dino boss") - learnings
 
 Status: BEATEN. Bot `scripts/raptor_bot.gd` wins ~5/6 attempts (batch c1, 2026-11-29), ~30s game time per fight.
