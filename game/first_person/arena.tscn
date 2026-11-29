@@ -1,0 +1,24 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/first_person/arena.gd" id="1_arena"]
+[ext_resource type="Script" path="res://game/first_person/forest.gd" id="2_forest"]
+
+[node name="ForestArena" type="Node3D"]
+script = ExtResource("1_arena")
+
+[node name="Forest" type="Node3D" parent="."]
+script = ExtResource("2_forest")
+
+[node name="Player" type="Node3D" parent="."]
+position = Vector3(0, 0, 3)
+
+[node name="Camera" type="Camera3D" parent="Player"]
+current = true
+fov = 75.0
+near = 0.04
+
+[node name="Raptors" type="Node3D" parent="."]
+
+[node name="Spells" type="Node3D" parent="."]
+
+[node name="Interface" type="CanvasLayer" parent="."]

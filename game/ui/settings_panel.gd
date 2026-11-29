@@ -17,6 +17,7 @@ extends ModalPanel
 const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "audio"
 const KEY_MASTER := "master_volume"
+const KEY_LAST_AUDIBLE_MASTER := "last_audible_master_volume"
 const DEFAULT_MASTER := 1.0
 const DISPLAY_SECTION := "display"
 const KEY_SHOW_FPS := "show_fps"
@@ -116,12 +117,19 @@ static func apply_master_volume(v: float) -> void:
 	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(v, 0.0001)))
 
 static func load_master_volume(path: String = SETTINGS_PATH) -> float:
+	return _load_volume(path, KEY_MASTER)
+
+static func load_last_audible_master_volume(path: String = SETTINGS_PATH) -> float:
+	var saved := _load_volume(path, KEY_LAST_AUDIBLE_MASTER)
+	return saved if saved > 0.0 else DEFAULT_MASTER
+
+static func _load_volume(path: String, key: String) -> float:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return DEFAULT_MASTER
 	# Coerce like the pre-typing float() loader: legacy/hand-edited configs
 	# can hold string, int or bool values (see bestiary.gd for why narrowed).
-	var raw: Variant = cfg.get_value(SECTION, KEY_MASTER, DEFAULT_MASTER)
+	var raw: Variant = cfg.get_value(SECTION, key, DEFAULT_MASTER)
 	var saved: float
 	if raw is float:
 		saved = raw
@@ -143,10 +151,13 @@ static func load_master_volume(path: String = SETTINGS_PATH) -> float:
 		saved = raw + 0.0
 	return clampf(saved, 0.0, 1.0)
 
-static func save_master_volume(v: float, path: String = SETTINGS_PATH) -> void:
+static func save_master_volume(v: float, path: String = SETTINGS_PATH, last_audible: float = 0.0) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(path) # keep any other keys; a missing file is fine
 	cfg.set_value(SECTION, KEY_MASTER, clampf(v, 0.0, 1.0))
+	var audible_volume := v if v > 0.0 else last_audible
+	if audible_volume > 0.0:
+		cfg.set_value(SECTION, KEY_LAST_AUDIBLE_MASTER, minf(audible_volume, 1.0))
 	cfg.save(path)
 
 func set_master_volume(v: float) -> void:
