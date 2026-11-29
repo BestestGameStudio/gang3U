@@ -15,9 +15,9 @@ code comments. Status is one of:
 On `gangu-3d`, `project.godot` launches `game/first_person/arena.tscn`. The arena owns
 mouse look, planar movement, spell cooldowns, and the encounter lifecycle. Spell shots
 travel and collide in 3D. The forest builds the night environment on the Compatibility
-renderer. Raptors use camera-facing, directional sprite textures and emit hit, counter,
-and defeat signals. The arena shares spell resources, Raptor definitions, and sprite
-frames with the 2D game.
+renderer. Raptors use a rigged 3D model and face their movement or attack direction.
+They emit hit, counter, and defeat signals. The arena shares spell resources and Raptor
+definitions with the 2D game.
 
 The decisions below describe the 2D game. Its entry point is `game/core/main.tscn`.
 

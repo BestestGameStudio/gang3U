@@ -4,28 +4,16 @@ signal bite_landed(damage: int)
 signal spell_countered(boss: bool)
 signal defeated(raptor: Node3D)
 
-const FRAMES := preload("res://data/sprites/raptor_frames.tres")
+const MODEL := preload("res://assets/models/raptor.glb")
 const BEHAVIOR := preload("res://game/enemies/behaviors/enemy_behavior_raptor.gd")
 const ROAR := preload("res://assets/audio/sfx/raptor_roar.wav")
 const PIXELS_PER_METER := 80.0
-const BOSS_SPRITE_PIXEL_SIZE := 0.031
-const BOSS_STANDING_HEIGHT := 43.0 * BOSS_SPRITE_PIXEL_SIZE
-const DIRECTIONS := ["s", "e", "n", "w"]
-const SIDE_GROUND_OFFSET := 22.0
-const GROUND_OFFSETS: Dictionary[StringName, float] = {
-	&"bite_n": 37.0,
-	&"bite_s": 35.0,
-	&"idle_n": 38.0,
-	&"roar_n": 39.0,
-	&"run_e": 20.0,
-	&"run_n": 41.0,
-	&"run_s": 31.0,
-	&"run_w": 20.0,
-	&"snap_n": 37.0,
-	&"snap_s": 41.0,
-	&"tail_n": 30.0,
-	&"tail_s": 24.0,
-}
+const BOSS_STANDING_HEIGHT := 1.333
+const PACK_STANDING_HEIGHT := 0.774
+const MODEL_STANDING_HEIGHT := 0.873
+const MODEL_TINT := Color(1.32, 1.35, 1.55)
+const BITE_CONTACT_TIME := 0.25
+const TAIL_STRIKE_TIME := 0.33
 
 enum State { ORBIT, CHARGE, ROAR, BRAWL, DEFEATED }
 
@@ -46,7 +34,9 @@ var hit_radius: float:
 	get:
 		return 0.86 if boss else 0.53
 
-var _sprite: AnimatedSprite3D
+var _model: Node3D
+var _model_material: StandardMaterial3D
+var _animations: AnimationPlayer
 var _behavior: BEHAVIOR
 var _cue: MeshInstance3D
 var _cue_material: StandardMaterial3D
@@ -67,7 +57,8 @@ var _sidestep_left: float
 var _sidestep_direction := Vector3.ZERO
 var _last_dodged_shot: int
 var _facing := Vector3.BACK
-var _action := "idle"
+var _action := &"idle"
+var _played_action := &"idle"
 var _flash_left: float
 var _confirmed_left: float
 
@@ -78,15 +69,18 @@ func configure(enemy_definition: EnemyDefinition) -> void:
 	health = definition.max_hp
 	_orbit_sign = -1.0 if randf() < 0.5 else 1.0
 	_begin_orbit()
-	_sprite = AnimatedSprite3D.new()
-	_sprite.sprite_frames = FRAMES
-	_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	_sprite.pixel_size = BOSS_SPRITE_PIXEL_SIZE if boss else 0.018
-	_sprite.position.y = SIDE_GROUND_OFFSET * _sprite.pixel_size
-	_sprite.play(&"idle_s")
-	add_child(_sprite)
+	_model = MODEL.instantiate() as Node3D
+	_model.name = "Model"
+	var standing_height := BOSS_STANDING_HEIGHT if boss else PACK_STANDING_HEIGHT
+	_model.scale = Vector3.ONE * (standing_height / MODEL_STANDING_HEIGHT)
+	_model.rotation.y = PI
+	var mesh := _model.get_node("RaptorRig/Skeleton3D/Raptor") as MeshInstance3D
+	_model_material = mesh.get_active_material(0).duplicate() as StandardMaterial3D
+	_model_material.albedo_color = MODEL_TINT
+	mesh.set_surface_override_material(0, _model_material)
+	_animations = _model.get_node("AnimationPlayer") as AnimationPlayer
+	add_child(_model)
+	_animations.play(&"idle")
 
 	var ring := TorusMesh.new()
 	ring.inner_radius = hit_radius + 0.08
@@ -131,28 +125,30 @@ func step(target: Vector3, delta: float, arena_radius: float, player_speed: floa
 				_brawl_beat_left = 0.0
 				_brawl_hit_pending = false
 				_feint_left = 0.0
-				_action = "run"
+				_action = &"run"
 		State.BRAWL:
 			_brawl(target, delta, arena_radius, player_speed)
 
-func animate(camera: Vector3) -> void:
+func animate() -> void:
 	if state == State.DEFEATED:
 		return
-	var toward_camera := (camera - position).slide(Vector3.UP).normalized()
-	var spin := _facing.signed_angle_to(toward_camera, Vector3.UP)
-	var direction: String = DIRECTIONS[posmod(roundi(spin / (PI / 2.0)), 4)]
-	var animation := StringName(_action + "_" + direction)
-	if _sprite.animation != animation:
-		var matching_action := String(_sprite.animation).begins_with(_action + "_")
-		var old_frame := _sprite.frame
-		var old_progress := _sprite.frame_progress
-		_sprite.play(animation)
-		# Each atlas row has a different baseline. Hold it steady through the pose.
-		var ground_offset: float = GROUND_OFFSETS.get(animation, SIDE_GROUND_OFFSET)
-		_sprite.position.y = ground_offset * _sprite.pixel_size
-		if matching_action:
-			_sprite.set_frame_and_progress(mini(old_frame, FRAMES.get_frame_count(animation) - 1), old_progress)
-	var tint := Color(0.85, 0.87, 1.0)
+	_model.rotation.y = atan2(-_facing.x, -_facing.z)
+	if _action != _played_action:
+		_played_action = _action
+		match _action:
+			&"snap":
+				_animations.play(&"bite")
+				_animations.seek(BITE_CONTACT_TIME, true)
+			&"roar":
+				var speed := _animations.get_animation(&"roar").length / BEHAVIOR.ROAR_DURATION
+				_animations.play(&"roar", 0.0, speed)
+			&"bite", &"tail-whip":
+				_animations.play(_action, 0.0, 0.0)
+			_:
+				_animations.play(_action, 0.06)
+	if _action == &"bite" or _action == &"tail-whip":
+		_animate_brawl_attack()
+	var tint := Color.WHITE
 	_cue.visible = _confirmed_left > 0.0 or counter_open or counter_approaching
 	if _confirmed_left > 0.0:
 		_cue.scale = Vector3.ONE * lerpf(1.2, 0.85, _confirmed_left / 0.42)
@@ -169,7 +165,17 @@ func animate(camera: Vector3) -> void:
 		tint = Color(1.25, 0.9, 0.62)
 	if _flash_left > 0.0 and _confirmed_left <= 0.0:
 		tint = Color(1.75, 1.5, 1.25)
-	_sprite.modulate = tint
+	_model_material.albedo_color = MODEL_TINT * tint
+
+func _animate_brawl_attack() -> void:
+	# Map the authored strike pose to the existing combat impact.
+	var impact := BITE_CONTACT_TIME if _action == &"bite" else TAIL_STRIKE_TIME
+	var duration := _animations.get_animation(_action).length
+	var elapsed := clampf(BEHAVIOR.BRAWL_BEAT - _brawl_beat_left, 0.0, BEHAVIOR.BRAWL_BEAT)
+	var sample := remap(elapsed, 0.0, BEHAVIOR.BRAWL_IMPACT, 0.0, impact)
+	if elapsed > BEHAVIOR.BRAWL_IMPACT:
+		sample = remap(elapsed, BEHAVIOR.BRAWL_IMPACT, BEHAVIOR.BRAWL_BEAT, impact, duration)
+	_animations.seek(sample, true)
 
 func apply_damage(damage: int) -> void:
 	if state == State.DEFEATED:
@@ -178,12 +184,12 @@ func apply_damage(damage: int) -> void:
 	_flash_left = 0.12
 	if health == 0:
 		state = State.DEFEATED
-		_sprite.pause()
+		_animations.pause()
 		_cue.hide()
 		defeated.emit(self)
 		var fall := create_tween().set_parallel()
-		fall.tween_property(_sprite, "position:y", -0.1, 0.25)
-		fall.tween_property(_sprite, "scale", Vector3(1.05, 0.05, 1.05), 0.25)
+		fall.tween_property(_model, "position:y", -0.1, 0.25)
+		fall.tween_property(_model, "scale", _model.scale * Vector3(1.05, 0.05, 1.05), 0.25)
 		fall.chain().tween_callback(hide)
 		return
 	if not counter_open:
@@ -194,7 +200,7 @@ func apply_damage(damage: int) -> void:
 	if boss:
 		state = State.ROAR
 		_roar_left = BEHAVIOR.ROAR_DURATION
-		_action = "roar"
+		_action = &"roar"
 		_roar_audio.play()
 
 func consider_projectile(shot_id: int, origin: Vector3, direction: Vector3, spell: Spell) -> void:
@@ -218,7 +224,7 @@ func consider_projectile(shot_id: int, origin: Vector3, direction: Vector3, spel
 func _begin_orbit() -> void:
 	state = State.ORBIT
 	_orbit_left = randf_range(0.45, 1.25)
-	_action = "run"
+	_action = &"run"
 
 func _orbit(target: Vector3, delta: float, arena_radius: float) -> void:
 	var radius := _behavior.orbit_radius / PIXELS_PER_METER
@@ -254,7 +260,7 @@ func _charge(target: Vector3, delta: float, arena_radius: float) -> void:
 	var nearest := Geometry3D.get_closest_point_to_segment(target, start, position) if traveled > 0.001 else start
 	if not _bitten and nearest.distance_to(target) <= definition.contact_range / PIXELS_PER_METER:
 		_bitten = true
-		_action = "snap"
+		_action = &"snap"
 		bite_landed.emit(definition.contact_damage)
 	if _charge_left <= 0.01 or traveled < 0.001:
 		_begin_orbit()
@@ -294,11 +300,11 @@ func _brawl(target: Vector3, delta: float, arena_radius: float, player_speed: fl
 			bite_landed.emit(definition.contact_damage)
 		_brawl_attacks += 1
 	elif _brawl_beat_left <= 0.0 and in_reach and _brawl_attacks < BEHAVIOR.BRAWL_ATTACKS:
-		_action = "tail" if tail else "bite"
+		_action = &"tail-whip" if tail else &"bite"
 		_brawl_hit_pending = true
 		_brawl_beat_left = BEHAVIOR.BRAWL_BEAT
 	elif _brawl_beat_left <= 0.0:
-		_action = "run"
+		_action = &"run"
 
 func _move(motion: Vector3, delta: float, arena_radius: float) -> void:
 	if not motion.is_zero_approx():

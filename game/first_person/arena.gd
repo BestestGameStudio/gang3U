@@ -170,7 +170,7 @@ func _physics_process(delta: float) -> void:
 		raptor.step(_player.position, delta, ARENA_RADIUS, WALK_SPEED)
 	_update_shots(delta)
 	for raptor in _raptors:
-		raptor.animate(_camera.global_position)
+		raptor.animate()
 	_camera.rotation.z = 0.014 * sin(_roar_left * 83.0) * _roar_left
 	_forest.tick(delta, _run == Run.FIGHT)
 	_update_hud()
