@@ -10,14 +10,17 @@ code comments. Status is one of:
 
 ---
 
-## First-person Forest Raptor branch
+## First-person fights
 
-On `gangu-3d`, `project.godot` launches `game/first_person/arena.tscn`. The arena owns
-mouse look, planar movement, spell cooldowns, and the encounter lifecycle. Spell shots
-travel and collide in 3D. The forest builds the night environment on the Compatibility
-renderer. Raptors use a rigged 3D model and face their movement or attack direction.
-They emit hit, counter, and defeat signals. The arena shares spell resources and Raptor
-definitions with the 2D game.
+The project opens `game/first_person/launch_menu.tscn`. It loads either Forest Raptor
+from `arena.tscn` or Sunbound Sanctum from `sandstone_arena.tscn`. Each arena owns its
+mouse look, planar movement, spell cooldowns, and encounter lifecycle. Spell shots
+travel and collide in 3D. Both arenas use the same spell resources and HUD. The HUD
+returns to the chooser from pause, victory, or defeat.
+
+Sunbound Sanctum renders the statue ring and Sand General as 3D rigs. Its encounter
+script owns possession, the phase transition, attack cues, and damage. The Forest Raptor
+arena retains its pack behavior and counter system.
 
 The decisions below describe the 2D game. Its entry point is `game/core/main.tscn`.
 

@@ -1,7 +1,7 @@
 # gangU
 
-The `gangu-3d` branch opens in a first-person version of the Forest Raptor fight.
-Walk into the clearing to trigger the ambush, then defeat the Forest Raptor.
+Choose between two first-person spell fights, Sunbound Sanctum and Forest Raptor.
+Walk forward to start the selected fight.
 The 2D overworld and its gates are available through their original scene.
 
 Design decisions and their code locations: [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -16,8 +16,9 @@ Contributor working agreements: [INSTINCT.md](INSTINCT.md). Agent notes: [CLAUDE
 
 - `project.godot` - project config and the shared input actions.
 - `export_presets.cfg` - Web export preset (see "Web export" below).
-- `game/first_person/arena.tscn` is the launch scene on this branch. It mounts the first-person
-  camera, forest arena, spell combat, and Forest Raptor pack.
+- `game/first_person/launch_menu.tscn` opens the first-person fight chooser.
+- `game/first_person/arena.tscn` runs the Forest Raptor fight.
+- `game/first_person/sandstone_arena.tscn` runs the two-phase Sunbound Sanctum fight.
 - `game/core/main.tscn` is the original 2D main scene (Player + FollowCamera). `game/core/main.gd` mounts every
   run service in code (#512: `AreaLoader` mounts and swaps areas, `TravelService` owns
   fast/map travel, `MusicDirector` owns all music): overworld with outdoor hub services
@@ -43,6 +44,7 @@ Contributor working agreements: [INSTINCT.md](INSTINCT.md). Agent notes: [CLAUDE
 | Space | Repeat the last selected spell |
 | Shift | Dash |
 | Esc | Pause and release the mouse |
+| M or **Fight menu** | Return to fight selection from pause, victory, or defeat |
 
 Land a spell hit while a charging raptor is cyan to counter its bite.
 A counter against the boss triggers a roar and a sequence of close-range attacks.
@@ -65,8 +67,8 @@ Press Esc to open the menu during a run. Change **Master volume** or select **Mu
 
 ## Run (editor)
 
-Open the project and press F5 to launch the Forest Raptor arena. Open
-`game/core/main.tscn` and press F6 to play the original 2D overworld.
+Press F5 to open the fight menu. Click an arena or select it with the arrow keys and press Enter.
+Open `game/core/main.tscn` and press F6 to play the original 2D overworld.
 
 ## Web export (headless/CI)
 

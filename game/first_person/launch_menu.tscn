@@ -1,0 +1,57 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/first_person/launch_menu.gd" id="1"]
+
+[node name="FightMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.039, 0.071, 0.09, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Choices" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(324, 0)
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Title" type="Label" parent="Center/Choices"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.89, 0.92, 0.91, 1)
+theme_override_font_sizes/font_size = 46
+text = "Choose a fight"
+horizontal_alignment = 1
+
+[node name="SunboundButton" type="Button" parent="Center/Choices"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 66)
+layout_mode = 2
+focus_neighbor_top = NodePath("../RaptorButton")
+focus_neighbor_bottom = NodePath("../RaptorButton")
+theme_override_font_sizes/font_size = 31
+text = "Sunbound Sanctum"
+
+[node name="RaptorButton" type="Button" parent="Center/Choices"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 66)
+layout_mode = 2
+focus_neighbor_top = NodePath("../SunboundButton")
+focus_neighbor_bottom = NodePath("../SunboundButton")
+theme_override_font_sizes/font_size = 31
+text = "Forest Raptor"
