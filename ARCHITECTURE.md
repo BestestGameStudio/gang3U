@@ -12,15 +12,16 @@ code comments. Status is one of:
 
 ## First-person fights
 
-The project opens `game/first_person/launch_menu.tscn`. It loads either Forest Raptor
-from `arena.tscn` or Sunbound Sanctum from `sandstone_arena.tscn`. Each arena owns its
-mouse look, planar movement, spell cooldowns, and encounter lifecycle. Spell shots
-travel and collide in 3D. Both arenas use the same spell resources and HUD. The HUD
-returns to the chooser from pause, victory, or defeat.
+The project opens `game/first_person/launch_menu.tscn`. The chooser opens the first-person
+overworld or jumps to the approach to Sunbound Sanctum in that same overworld. Forest Raptor
+has its own arena scene, available from the chooser and the overworld forest gateway.
+Both scenes use the same spell resources and HUD.
 
-Sunbound Sanctum renders the statue ring and Sand General as 3D rigs. Its encounter
-script owns possession, the phase transition, attack cues, and damage. The Forest Raptor
-arena retains its pack behavior and counter system.
+Stepping onto the Sanctum seal starts the encounter with the overworld player, camera,
+and caster. The translated encounter node owns the two 3D boss phases, possession,
+attack cues, and damage. Overworld enemies pause during the fight and resume when
+the player continues exploring after victory. Defeat resets the encounter at the seal
+and retains the rest of the loaded world.
 
 The decisions below describe the 2D game. Its entry point is `game/core/main.tscn`.
 

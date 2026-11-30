@@ -12,7 +12,7 @@ func _ready() -> void:
 	_style_choice(_sunbound, Color("#eab981"))
 	_style_choice(_raptor, Color("#9ac8b0"))
 	_overworld.pressed.connect(_launch.bind(TRAVEL.WORLD))
-	_sunbound.pressed.connect(_launch.bind(TRAVEL.SUNBOUND))
+	_sunbound.pressed.connect(TRAVEL.visit_sanctum.bind(get_tree()))
 	_raptor.pressed.connect(_launch.bind(TRAVEL.RAPTOR))
 	_overworld.grab_focus()
 

@@ -2,6 +2,7 @@ extends Node3D
 
 const TERRAIN := preload("res://game/first_person/overworld_terrain.gd")
 const ENEMY := preload("res://game/first_person/overworld_enemy.gd")
+const SANCTUM := preload("res://game/first_person/sandstone_encounter.gd")
 const FIRE_CAST := preload("res://assets/audio/sfx/fireball_cast_soft.ogg")
 const IMPACT := preload("res://assets/audio/sfx/fireball_impact.ogg")
 const LOADOUT: Array[Spell] = [
@@ -68,7 +69,21 @@ func release_input() -> void:
 	_repeat_held = false
 
 
-func step(player: CharacterBody3D, actors: Array[ENEMY], delta: float, trace_smoke: Callable) -> void:
+func clear_shots() -> void:
+	for shot in _shots:
+		shot.sprite.queue_free()
+	_shots.clear()
+
+
+func reset() -> void:
+	clear_shots()
+	cooldowns.fill(0.0)
+	cast_flash = 0.0
+	hit_flash = 0.0
+	selected_slot = 0
+
+
+func step(player: CharacterBody3D, actors: Array[ENEMY], delta: float, trace_smoke: Callable, sanctum: SANCTUM = null) -> void:
 	cast_flash = maxf(0.0, cast_flash - delta)
 	hit_flash = maxf(0.0, hit_flash - delta)
 	for slot in cooldowns.size():
@@ -93,21 +108,33 @@ func step(player: CharacterBody3D, actors: Array[ENEMY], delta: float, trace_smo
 		var nearest := travel if wall.is_empty() else start.distance_to(wall["position"])
 		var target: ENEMY
 		var radius := shot.spell.radius / TERRAIN.PIXELS_PER_METER
-		for actor in actors:
-			if not is_instance_valid(actor):
-				continue
-			var hit := actor.spell_distance(start, shot.direction, radius)
-			if hit < nearest:
-				target = actor
-				nearest = hit
+		var landed := false
+		if sanctum != null:
+			var local_direction := sanctum.global_basis.inverse() * shot.direction
+			var hit := sanctum.trace_magic(sanctum.to_local(start), local_direction, nearest, radius)
+			if hit != null:
+				nearest = hit.distance
+				landed = true
+				sanctum.resolve_magic.call_deferred(hit, roundi(shot.spell.damage))
+		else:
+			for actor in actors:
+				if not is_instance_valid(actor):
+					continue
+				var hit := actor.spell_distance(start, shot.direction, radius)
+				if hit < nearest:
+					target = actor
+					nearest = hit
 		shot.sprite.position += shot.direction * nearest
-		trace_smoke.call(start, shot.sprite.position, radius, shot.spell == LOADOUT[0])
+		if sanctum == null:
+			trace_smoke.call(start, shot.sprite.position, radius, shot.spell == LOADOUT[0])
+		if target != null:
+			landed = target.apply_damage(roundi(shot.spell.damage), player, _camera)
 		_size_projectile(shot.sprite)
 		shot.distance_left -= nearest
-		if target != null and target.apply_damage(roundi(shot.spell.damage), player, _camera):
+		if landed:
 			_impact_sound.play()
 			hit_flash = 0.14
-		if target != null or not wall.is_empty() or shot.distance_left <= 0.001:
+		if landed or target != null or not wall.is_empty() or shot.distance_left <= 0.001:
 			shot.sprite.queue_free()
 			_shots.remove_at(index)
 
