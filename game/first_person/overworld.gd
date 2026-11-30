@@ -2,11 +2,14 @@ extends Node3D
 
 const SOURCE := preload("res://game/world/overworld.tscn")
 const ENEMIES := preload("res://game/first_person/overworld_enemies.gd")
+const SPELLS := preload("res://game/first_person/overworld_spells.gd")
+const HUD := preload("res://game/first_person/hud.gd")
+const HURT := preload("res://assets/audio/sfx/player_hurt_oof_v1.ogg")
+const DEATH := preload("res://assets/audio/sfx/player_death_v7.ogg")
 const DRESSING := preload("res://game/first_person/overworld_dressing.gd")
 const TERRAIN := preload("res://game/first_person/overworld_terrain.gd")
 const ENTRANCES := preload("res://game/first_person/overworld_arena_entrances.gd")
 const TRAVEL := preload("res://game/first_person/overworld_travel.gd")
-const MENU := "res://game/first_person/launch_menu.tscn"
 const PLAYER_HEIGHT := DRESSING.VILLAGE_DOOR_HEIGHT
 const EYE_HEIGHT := PLAYER_HEIGHT - 0.12
 const SPAWN_YAW := -0.69
@@ -16,14 +19,23 @@ const DASH_TIME := 0.13
 const DASH_COOLDOWN := 0.60
 const MOUSE_SENSITIVITY := 0.0023
 const GRAVITY := 17.0
+const MAX_HEALTH := 100
+const DAMAGE_GRACE := 0.48
 
 @onready var _terrain: TERRAIN = $Terrain
 @onready var _player: CharacterBody3D = $Player
 @onready var _capsule: CollisionShape3D = $Player/Capsule
 @onready var _camera: Camera3D = $Player/Camera
-@onready var _prompt: Label = $Interface/Prompt
-@onready var _crosshair: Label = $Interface/Crosshair
 
+var _enemies: ENEMIES
+var _spells: SPELLS
+var _dressing: DRESSING
+var _hud := HUD.new()
+var _player_sound := AudioStreamPlayer.new()
+var _player_health := MAX_HEALTH
+var _damage_grace := 0.0
+var _hurt_left := 0.0
+var _has_started := false
 var _spawn: Vector2
 var _dash_left: float
 var _dash_cooldown: float
@@ -37,18 +49,27 @@ func _ready() -> void:
 	var source := SOURCE.instantiate() as Node2D
 	_spawn = (source.get_node("PlayerSpawn") as Marker2D).position
 	_terrain.build(source)
-	var enemies := ENEMIES.new(source, source_to_world, PLAYER_HEIGHT)
-	add_child(enemies)
+	_enemies = ENEMIES.new(source, self, source_to_world, PLAYER_HEIGHT, _capsule.position.y)
+	add_child(_enemies)
 	var enemy_positions: Array[Vector3] = []
-	for sprite: AnimatedSprite3D in enemies.find_children("*", "AnimatedSprite3D", true, false):
-		enemy_positions.append(sprite.position)
-	var dressing := DRESSING.new()
-	dressing.name = "Landmarks"
-	add_child(dressing)
-	dressing.build(source, source_to_world, enemy_positions)
+	for actor in _enemies.actors:
+		enemy_positions.append(actor.position)
+	_dressing = DRESSING.new()
+	_dressing.name = "Landmarks"
+	add_child(_dressing)
+	_dressing.build(source, source_to_world, enemy_positions)
 	source.free()
 	resume_at(_spawn, SPAWN_YAW)
 	_mount_entrances()
+	_spells = SPELLS.new(_camera)
+	add_child(_spells)
+	_player_sound.volume_db = -5.0
+	add_child(_player_sound)
+	$Interface.add_child(_hud)
+	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_hud.configure(SPELLS.LOADOUT, 0, "Overworld")
 	_set_mouse(false)
 
 
@@ -75,7 +96,20 @@ func resume_at(point: Vector2, yaw: float) -> void:
 	_player.position = source_to_world(point) + Vector3.UP * 0.04
 	_player.rotation.y = yaw
 	_player.velocity = Vector3.ZERO
+	_dash_left = 0.0
 	_camera.rotation.x = -0.05
+
+
+func _input(event: InputEvent) -> void:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_M:
+			get_viewport().set_input_as_handled()
+			_hud.open_fight_menu()
+		elif event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and not get_viewport().gui_get_focus_owner() is Button:
+			get_viewport().set_input_as_handled()
+			_resume_or_retry()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -87,17 +121,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_M:
 			_set_mouse(false)
 			get_viewport().set_input_as_handled()
-			get_tree().change_scene_to_file(MENU)
+			_hud.open_fight_menu()
 			return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_set_mouse(true)
-		elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_ENTER:
-			_set_mouse(true)
+			_resume_or_retry()
 		return
 	if event is InputEventMouseMotion:
 		_player.rotate_y(-event.screen_relative.x * MOUSE_SENSITIVITY)
 		_camera.rotation.x = clampf(_camera.rotation.x - event.screen_relative.y * MOUSE_SENSITIVITY, -1.36, 1.36)
+	else:
+		_spells.handle_input(event)
+
+
+func _resume_or_retry() -> void:
+	if _player_health <= 0:
+		get_tree().reload_current_scene()
+	else:
+		_has_started = true
+		_set_mouse(true)
 
 
 func _notification(what: int) -> void:
@@ -107,28 +149,117 @@ func _notification(what: int) -> void:
 
 func _set_mouse(captured: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
-	_prompt.visible = not captured
-	_crosshair.visible = captured
+	if not captured:
+		_spells.release_input()
+	_update_hud()
 
 
 func _physics_process(delta: float) -> void:
-	var motion := Vector3.ZERO
-	var speed := WALK_SPEED
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
 	_dash_left = maxf(0.0, _dash_left - delta)
 	_dash_cooldown = maxf(0.0, _dash_cooldown - delta)
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var axes := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-		motion = _player.basis * Vector3(axes.x, 0.0, axes.y)
-		if _dash_cooldown <= 0.0 and Input.is_action_just_pressed(&"dash"):
-			_dash_direction = motion.normalized() if motion.length_squared() > 0.0 else -_player.basis.z
-			_dash_left = DASH_TIME
-			_dash_cooldown = DASH_COOLDOWN
-		if _dash_left > 0.0:
-			motion = _dash_direction
-			speed = DASH_SPEED
+	_damage_grace = maxf(0.0, _damage_grace - delta)
+	_hurt_left = maxf(0.0, _hurt_left - delta)
+	_move_player(delta)
+	_spells.step(_player, _enemies.actors, delta, _enemies.trace_smoke)
+	_enemies.step(_player, _camera, delta)
+	_update_hud()
+
+
+func _move_player(delta: float) -> void:
+	var axes := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	var motion := _player.basis * Vector3(axes.x, 0.0, axes.y)
+	if _dash_cooldown <= 0.0 and Input.is_action_just_pressed(&"dash"):
+		_dash_direction = motion.normalized() if motion.length_squared() > 0.0 else -_player.basis.z
+		_dash_left = DASH_TIME
+		_dash_cooldown = DASH_COOLDOWN
+	var speed := WALK_SPEED
+	if _dash_left > 0.0:
+		motion = _dash_direction
+		speed = DASH_SPEED
 	_player.velocity.x = motion.x * speed
 	_player.velocity.z = motion.z * speed
 	_player.velocity.y -= GRAVITY * delta
 	_player.move_and_slide()
 	if _player.position.y < TERRAIN.SEA_LEVEL - 3.0:
 		resume_at(_spawn, SPAWN_YAW)
+
+
+func apply_damage(amount: int, repeated: bool = false) -> bool:
+	if amount <= 0 or not player_can_act() or (_damage_grace > 0.0 and not repeated):
+		return false
+	_player_health = maxi(0, _player_health - amount)
+	_hurt_left = 0.32
+	if not repeated:
+		_damage_grace = DAMAGE_GRACE
+	_player_sound.stream = DEATH if _player_health == 0 else HURT
+	_player_sound.play()
+	if _player_health == 0:
+		_set_mouse(false)
+	return true
+
+
+func player_can_act() -> bool:
+	return _player_health > 0 and _dash_left <= 0.0
+
+
+func player_can_be_hooked() -> bool:
+	return player_can_act() and _damage_grace <= 0.0
+
+
+func reel_toward(point: Vector3, speed: float, delta: float) -> float:
+	if not player_can_act():
+		return -1.0
+	var before := _player.global_position
+	var pull := (point - before).slide(Vector3.UP).limit_length(speed * delta)
+	_player.move_and_collide(pull)
+	return (_player.global_position - before).length()
+
+
+func has_ground(point: Vector3) -> bool:
+	return _terrain.has_ground(world_to_source(point))
+
+
+func in_grass(point: Vector3) -> bool:
+	return _terrain.in_grass(world_to_source(point))
+
+
+func grass_can_see(viewer: Vector3, target: Vector3) -> bool:
+	return not in_grass(target) or (in_grass(viewer) and world_to_source(viewer).distance_to(world_to_source(target)) <= TallGrass.SIGHT_RADIUS)
+
+
+func cover_spots(near: Vector3, reach: float) -> Array[Vector3]:
+	var spots := _dressing.cover_spots(near, reach)
+	var start := near + Vector3.UP * 0.55
+	var space := get_world_3d().direct_space_state
+	for i in 12:
+		var direction := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 12.0)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(start, start + direction * reach, 1))
+		if not hit.is_empty() and absf(hit["normal"].y) < 0.35:
+			spots.append(hit["position"])
+	return spots
+
+
+func rally_enemies(source, at: Vector3, reach: float, duration: float) -> void:
+	_enemies.rally_nearby(source, at, reach, duration)
+
+
+func alert_reds(source, at: Vector3, reach: float) -> void:
+	_enemies.alert_reds(source, at, reach)
+
+
+func throw_enemy_rock(from: Vector3, target: Vector3) -> bool:
+	return _enemies.throw_rock(from, target)
+
+func _update_hud() -> void:
+	var status := ""
+	var defeated := _player_health == 0
+	if defeated:
+		status = "You fell in the overworld"
+	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		status = "Paused" if _has_started else "Overworld"
+	_hud.present(
+		_player_health, -1, _spells.cooldowns, _spells.selected_slot, _dash_cooldown / DASH_COOLDOWN,
+		_hurt_left, _spells.cast_flash, _spells.hit_flash, "", "", false, status, defeated
+	)

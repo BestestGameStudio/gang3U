@@ -21,6 +21,7 @@ var _ground_position: Callable
 var _enemy_positions: Array[Vector3]
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 var _trunk_shape := CylinderShape3D.new()
+var _solids := PackedVector3Array()
 
 
 func build(source: Node2D, ground_position: Callable, enemy_positions: Array[Vector3]) -> void:
@@ -317,7 +318,16 @@ func _trunk(at: Vector3, shape: CylinderShape3D) -> void:
 	_body(at + Vector3.UP * shape.height * 0.5, shape)
 
 
+func cover_spots(near: Vector3, reach: float) -> Array[Vector3]:
+	var candidates: Array[Vector3] = []
+	for at in _solids:
+		if (at - near).slide(Vector3.UP).length_squared() <= reach * reach:
+			candidates.append(at)
+	return candidates
+
+
 func _body(at: Vector3, shape: Shape3D) -> void:
+	_solids.append(at)
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	var body := StaticBody3D.new()

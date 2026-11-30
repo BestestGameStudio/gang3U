@@ -11,6 +11,8 @@ const WATER_SHADER := preload("res://game/first_person/overworld_water.gdshader"
 
 var _terraces: TERRACES
 var _shore: PackedVector2Array
+var _grass: Array[Dictionary]
+var _grass_cell_size: float
 
 
 func build(source: Node2D) -> void:
@@ -31,6 +33,8 @@ func build(source: Node2D) -> void:
 	(source.get_node("AbandonedVillage") as AbandonedVillage).shape_decor(ground)
 	arena.shape_decor(ground)
 	ground._build_tall_grass()
+	_grass = ground.grass_patches
+	_grass_cell_size = float((source.get_node("Terrain") as TerrainMap).cell_size)
 	ground._build_scatter(source)
 	_terraces = ground.terraces
 	var beach := ground._blob(OverworldGround.BEACH_OUT)
@@ -45,6 +49,23 @@ func build(source: Node2D) -> void:
 
 func ground_position(point: Vector2) -> Vector3:
 	return _point(point, Vector2i((point / float(CELL)).floor()))
+
+
+func has_ground(point: Vector2) -> bool:
+	return Geometry2D.is_point_in_polygon(point, _shore)
+
+
+func in_grass(point: Vector2) -> bool:
+	var cell := Vector2i((point / _grass_cell_size).floor())
+	if _terraces.clear_ground.has(cell):
+		return false
+	var center := (Vector2(cell) + Vector2.ONE * 0.5) * _grass_cell_size
+	for patch in _grass:
+		var distance := center.distance_to(patch["at"])
+		var radius: float = patch["r"]
+		if distance <= radius and (distance <= radius * 0.75 or OverworldGround._hash01(cell.x, cell.y, 45) <= 0.60):
+			return true
+	return false
 
 
 func _height(point: Vector2, cell: Vector2i) -> float:
