@@ -3,7 +3,9 @@ extends Node3D
 const RAPTOR := preload("res://game/first_person/raptor.gd")
 const FOREST := preload("res://game/first_person/forest.gd")
 const HUD := preload("res://game/first_person/hud.gd")
+const BESTIARY := preload("res://game/first_person/overworld_bestiary.gd")
 const TRAVEL := preload("res://game/first_person/overworld_travel.gd")
+const SHOP := preload("res://game/first_person/overworld_shop.gd")
 const BOSS := preload("res://data/enemies/raptor_boss.tres")
 const PACK := preload("res://data/enemies/raptor.tres")
 const FIRE_CAST := preload("res://assets/audio/sfx/fireball_cast_soft.ogg")
@@ -236,6 +238,8 @@ func _start_encounter() -> void:
 	if _run != Run.APPROACH:
 		return
 	_run = Run.FIGHT
+	BESTIARY.record(BESTIARY.FOREST_RAPTOR)
+	BESTIARY.record(BESTIARY.PACK_RAPTOR, SPAWNS.size() - 1)
 	var formation := Basis(Vector3.UP, _player.rotation.y)
 	for index in SPAWNS.size():
 		var raptor := RAPTOR.new()
@@ -367,6 +371,8 @@ func _on_counter(boss: bool) -> void:
 func _on_defeated(raptor: Node3D) -> void:
 	if raptor == _boss and _run == Run.FIGHT:
 		_run = Run.WON
+		if _from_overworld:
+			SHOP.record_raptor_victory(get_tree())
 		_release_mouse()
 
 func _update_hud() -> void:

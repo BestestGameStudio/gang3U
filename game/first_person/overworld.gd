@@ -12,6 +12,11 @@ const TERRAIN := preload("res://game/first_person/overworld_terrain.gd")
 const ENTRANCES := preload("res://game/first_person/overworld_arena_entrances.gd")
 const SANCTUM := preload("res://game/first_person/sandstone_encounter.gd")
 const TRAVEL := preload("res://game/first_person/overworld_travel.gd")
+const BESTIARY := preload("res://game/first_person/overworld_bestiary.gd")
+const HUB_PANEL := preload("res://game/first_person/hub_panel.gd")
+const BESTIARY_PANEL := preload("res://game/first_person/bestiary_panel.gd")
+const DIRECTORY_PANEL := preload("res://game/first_person/spell_directory_panel.gd")
+const SHOP := preload("res://game/first_person/overworld_shop.gd")
 const PLAYER_HEIGHT := DRESSING.VILLAGE_DOOR_HEIGHT
 const EYE_HEIGHT := PLAYER_HEIGHT - 0.12
 const SPAWN_YAW := -0.69
@@ -25,6 +30,8 @@ const MAX_HEALTH := 100
 const DAMAGE_GRACE := 0.48
 const KNOCKBACK_TIME := 0.34
 const SANCTUM_TITLE := "Sunbound Sanctum"
+const COUNTER_REACH := 1.6
+const COUNTER_FRONT := Vector3(0.0, 0.0, 1.65)
 
 @onready var _terrain: TERRAIN = $Terrain
 @onready var _player: CharacterBody3D = $Player
@@ -52,6 +59,11 @@ var _sanctum_yaw: float
 var _knockback_velocity := Vector3.ZERO
 var _knockback_left := 0.0
 var _entry_title := "Overworld"
+var _shop := SHOP.new()
+var _sanctum_coins: int
+var _hub_panels: Array[HUB_PANEL] = []
+var _active_hub_panel: HUB_PANEL
+var _hub_prompt := Label.new()
 
 
 func _ready() -> void:
@@ -60,7 +72,9 @@ func _ready() -> void:
 	_camera.position.y = EYE_HEIGHT
 	var source := SOURCE.instantiate() as Node2D
 	_spawn = (source.get_node("PlayerSpawn") as Marker2D).position
-	var sanctum_center := (source.get_node("DesertStatueArena") as Node2D).position
+	var sanctum_source := source.get_node("DesertStatueArena") as DesertStatueArena
+	var sanctum_center := sanctum_source.position
+	_sanctum_coins = sanctum_source.victory_coins
 	_terrain.build(source)
 	_enemies = ENEMIES.new(source, self, source_to_world, PLAYER_HEIGHT, _capsule.position.y)
 	add_child(_enemies)
@@ -82,8 +96,65 @@ func _ready() -> void:
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_hud.configure(SPELLS.LOADOUT, SANCTUM.MAX_HEALTH, _entry_title, false, "Step onto the seal to awaken the Sunbound Sovereign")
+	_hud.configure(_spells.get_slots(), SANCTUM.MAX_HEALTH, _entry_title, false, "Step onto the seal to awaken the Sunbound Sovereign", SPELLS.SLOT_KEYS)
+	_spells.slots_changed.connect(func(): _hud.set_spells(_spells.get_slots()))
+	_mount_hub_services()
 	_set_mouse(false)
+
+
+func _mount_hub_services() -> void:
+	_shop.setup_overworld(_spells.has_spell, _spells.unlock_spell)
+	add_child(_shop)
+	_enemies.enemy_defeated.connect(_shop.on_enemy_defeated)
+	var directory := DIRECTORY_PANEL.new()
+	directory.setup(_spells)
+	_hub_panels.assign([BESTIARY_PANEL.new(), directory, _shop.panel])
+	for panel: HUB_PANEL in _hub_panels:
+		$Interface.add_child(panel)
+		panel.closed.connect(_close_hub_panel)
+	_hub_prompt.name = "HubInteraction"
+	_hub_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hub_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hub_prompt.add_theme_font_size_override("font_size", 28)
+	_hub_prompt.add_theme_color_override("font_color", HUD.CYAN)
+	_hub_prompt.add_theme_color_override("font_outline_color", HUD.DARK)
+	_hub_prompt.add_theme_constant_override("outline_size", 8)
+	$Interface.add_child(_hub_prompt)
+	_hub_prompt.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
+	_hub_prompt.offset_top = 34.0
+	_hub_prompt.offset_bottom = 70.0
+	_hub_prompt.hide()
+
+
+func _nearest_hub_station() -> int:
+	if _sanctum_active or _player_health == 0:
+		return -1
+	var nearest := -1
+	var limit := COUNTER_REACH ** 2
+	for index in _dressing.hub_positions.size():
+		var at := _dressing.hub_positions[index] + COUNTER_FRONT
+		var distance_squared := _player.global_position.distance_squared_to(at)
+		if distance_squared < limit:
+			limit = distance_squared
+			nearest = index
+	return nearest
+
+
+func _open_hub_panel() -> bool:
+	var index := _nearest_hub_station()
+	if index == -1:
+		return false
+	_active_hub_panel = _hub_panels[index]
+	_set_mouse(false)
+	_hud.hide()
+	_active_hub_panel.open()
+	return true
+
+
+func _close_hub_panel() -> void:
+	_active_hub_panel = null
+	_hud.show()
+	_set_mouse(true)
 
 
 func _mount_entrances(sanctum_center: Vector2) -> void:
@@ -115,6 +186,7 @@ func _start_sanctum() -> void:
 	_sanctum_active = true
 	_player.collision_mask &= ~ENEMY.ENEMY_LAYER
 	_entrances.sanctum.start(_entrances.sanctum.to_local(_player.global_position))
+	BESTIARY.record(BESTIARY.SOVEREIGN)
 	_update_hud()
 
 
@@ -130,6 +202,11 @@ func _on_sanctum_defeated() -> void:
 	_knockback_left = 0.0
 	_player.collision_mask |= ENEMY.ENEMY_LAYER
 	_spells.clear_shots()
+	var rewards: RewardTable = preload("res://data/rewards/boss_token_table.tres")
+	var reward := rewards.roll([])
+	if reward != null and reward.kind == RewardEntry.Kind.UPGRADE_TOKEN:
+		_spells.progress.add_upgrade_token()
+	_shop.on_sanctum_victory(_sanctum_coins)
 	_set_mouse(false)
 
 
@@ -163,6 +240,11 @@ func resume_at(point: Vector2, yaw: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _active_hub_panel != null:
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			_active_hub_panel.close()
+		return
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -175,7 +257,12 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _active_hub_panel != null:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_E and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _open_hub_panel():
+			get_viewport().set_input_as_handled()
+			return
 		if event.physical_keycode == KEY_ESCAPE:
 			_set_mouse(false)
 			get_viewport().set_input_as_handled()
@@ -199,6 +286,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _resume_or_retry() -> void:
 	if _player_health <= 0:
 		if not _sanctum_active:
+			_shop.reset_run()
 			get_tree().reload_current_scene()
 			return
 		_retry_sanctum()
@@ -252,7 +340,7 @@ func _move_player(delta: float) -> void:
 	if _dash_left > 0.0:
 		motion = _dash_direction
 		speed = DASH_SPEED
-	var velocity := motion * speed
+	var velocity := motion * speed + _spells.launch_velocity(delta)
 	if _sanctum_active:
 		var knockback_step := minf(_knockback_left, delta)
 		_knockback_left -= knockback_step
@@ -280,12 +368,25 @@ func apply_damage(amount: int, repeated: bool = false) -> bool:
 	_player_sound.stream = DEATH if _player_health == 0 else HURT
 	_player_sound.play()
 	if _player_health == 0:
+		_spells.clear_shots()
 		_set_mouse(false)
 	return true
 
 
 func player_can_act() -> bool:
 	return _player_health > 0 and _dash_left <= 0.0
+
+
+func enemy_spells_held(point: Vector3) -> bool:
+	return _spells.freezes_point(point)
+
+
+func intercept_summon_attack(actor: ENEMY, amount: int) -> bool:
+	return _spells.absorb_attack(actor, amount)
+
+
+func summon_target(actor: ENEMY) -> CharacterBody3D:
+	return _spells.summon_target(actor)
 
 
 func player_can_be_hooked() -> bool:
@@ -337,6 +438,10 @@ func throw_enemy_rock(from: Vector3, target: Vector3) -> bool:
 	return _enemies.throw_rock(from, target)
 
 func _update_hud() -> void:
+	var station := _nearest_hub_station() if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else -1
+	_hub_prompt.visible = station != -1
+	if station != -1:
+		_hub_prompt.text = "E  %s" % DRESSING.HUB_TITLES[station]
 	var status := ""
 	var defeated := _player_health == 0
 	if defeated:

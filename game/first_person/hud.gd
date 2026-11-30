@@ -7,12 +7,12 @@ const MUTED := Color("#a8bec5")
 const BORDER := Color("#4d6269")
 const CYAN := Color("#69edff")
 const DARK := Color(0.035, 0.07, 0.105, 0.91)
-const KEYS: Array[String] = ["LMB", "RMB", "Q", "SHIFT"]
-const SPELL_COLORS: Array[Color] = [Color("#f9aa68"), Color("#bda4fc"), Color("#83dcfb")]
+const SPELL_KEYS: Array[String] = ["LMB", "RMB", "Q"]
 
 var settings_path := SettingsPanel.SETTINGS_PATH
 
 var _spells: Array[Spell] = []
+var _keys: Array[String] = SPELL_KEYS
 var _icons: Array[Texture2D] = []
 var _cooldowns := PackedFloat32Array([0.0, 0.0, 0.0])
 var _hp: int
@@ -51,20 +51,32 @@ func _ready() -> void:
 	resized.connect(_layout_sound_controls)
 	_layout_sound_controls()
 
-func configure(spells: Array[Spell], boss_max_health: int, encounter_title: String, from_overworld := false, approach_prompt := "") -> void:
+func configure(spells: Array[Spell], boss_max_health: int, encounter_title: String, from_overworld := false, approach_prompt := "", keys: Array[String] = SPELL_KEYS) -> void:
 	_encounter_title = encounter_title
 	_boss_max_health = boss_max_health
-	_spells = spells
+	_keys = keys
 	var destination := "the clearing" if encounter_title == "Forest Raptor" else "the sanctum"
 	_approach_prompt = approach_prompt if not approach_prompt.is_empty() else "Walk into " + destination
 	if from_overworld:
 		_return_scene = TRAVEL.WORLD
 		_fight_menu_button.text = "M   Overworld"
+	set_spells(spells)
+
+func set_spells(spells: Array[Spell]) -> void:
+	_spells = spells
+	_icons.clear()
 	for spell in spells:
-		var icon := spell.icon
-		if icon == null:
-			icon = spell.icon_frames.get_frame_texture(StringName(String(spell.icon_prefix) + "_base"), 0)
+		var icon: Texture2D
+		if spell != null:
+			icon = spell.icon
+			if icon == null and spell.icon_frames != null:
+				var animation := StringName(String(spell.icon_prefix) + ("_upgraded" if spell.icon_upgraded else "_base"))
+				if spell.icon_frames.has_animation(animation):
+					icon = spell.icon_frames.get_frame_texture(animation, 0)
+			if icon == null:
+				icon = SpellIcon.NO_ICON_TEXTURE
 		_icons.append(icon)
+	queue_redraw()
 
 func present(health: int, boss_health: int, cooldowns: PackedFloat32Array, selected: int, dash: float, hurt: float, cast_flash: float, hit_flash: float, boss_title: String, combat_hint: String, approach: bool, status: String, finished: bool, continue_after_victory := false) -> void:
 	_hp = health
@@ -123,26 +135,34 @@ func _player_bar() -> void:
 	_meter(Rect2(frame.position + Vector2(12, 35), Vector2(145, 12)), _hp / 100.0, Color("#c85d56"))
 
 func _spell_slots(center_x: float) -> void:
-	for slot in KEYS.size():
-		var frame := Rect2(center_x - 198.0 + slot * 100.0, _height - 94.0, 94.0, 72.0)
+	var step := minf(100.0, (_width - 24.0) / (_keys.size() + 1))
+	var width := step - 6.0
+	for slot in _keys.size() + 1:
+		var frame := Rect2(center_x - (_keys.size() + 1) * step * 0.5 + 3.0 + slot * step, _height - 94.0, width, 72.0)
 		var primary := slot == _selected
-		var accent := SPELL_COLORS[slot] if slot < _spells.size() else Color("#a8c6cb")
+		var spell := _spells[slot] if slot < _spells.size() else null
+		var dash_slot := slot == _keys.size()
+		var accent := spell.projectile_color.lightened(0.22) if spell != null else Color("#a8c6cb")
 		_panel(frame, accent if primary else BORDER)
-		_text(KEYS[slot], frame.position + Vector2(9, 17), 17, accent)
-		var spell_name := "Dash"
-		var recovery := _dash
-		if slot < _spells.size():
-			spell_name = _spells[slot].spell_name
-			recovery = _cooldowns[slot] / _spells[slot].cooldown
-			var art_box := Rect2(frame.position + Vector2(46, 7), Vector2(34, 34))
-			draw_texture_rect(_icons[slot], art_box, false, Color(1, 1, 1, 1.0 - recovery * 0.50))
-		else:
-			var arrow := frame.position + Vector2(66, 23)
+		_text("SHIFT" if dash_slot else _keys[slot], frame.position + Vector2(9, 17), 17, accent)
+		var spell_name := "Dash" if dash_slot else ""
+		var recovery := _dash if dash_slot else 0.0
+		if spell != null:
+			spell_name = spell.spell_name
+			recovery = clampf(_cooldowns[slot] / maxf(spell.cooldown, 0.001), 0.0, 1.0) if slot < _cooldowns.size() else 0.0
+			var art_box := Rect2(frame.position + Vector2(width - 48, 7), Vector2(34, 34))
+			if _icons[slot] != null:
+				draw_texture_rect(_icons[slot], art_box, false, Color(1, 1, 1, 1.0 - recovery * 0.50))
+		elif dash_slot:
+			var arrow := frame.position + Vector2(width - 28, 23)
 			draw_line(arrow + Vector2(-8, 0), arrow + Vector2(8, 0), accent, 2.0)
 			draw_line(arrow + Vector2(3, -5), arrow + Vector2(8, 0), accent, 2.0)
 			draw_line(arrow + Vector2(3, 5), arrow + Vector2(8, 0), accent, 2.0)
-		_text(spell_name, frame.position + Vector2(47, 51), 19, PAPER, true)
-		_meter(Rect2(frame.position + Vector2(7, 60), Vector2(80, 4)), 1.0 - recovery, accent)
+		var font_size := 19
+		while font_size > 10 and FONT.get_string_size(spell_name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width - 8:
+			font_size -= 1
+		_text(spell_name, frame.position + Vector2(width * 0.5, 51), font_size, PAPER, true)
+		_meter(Rect2(frame.position + Vector2(7, 60), Vector2(width - 14, 4)), 1.0 - recovery if spell != null or dash_slot else 0.0, accent)
 
 func _crosshair(center: Vector2) -> void:
 	var accent := Color("#fff4d2") if _hit > 0.0 else PAPER
@@ -168,7 +188,7 @@ func _menu(center: Vector2) -> void:
 	_text("Click or press Enter to " + action, center + Vector2(0, -14), 25, CYAN, true)
 	if not _finished and not _continue_after_victory:
 		_text("WASD  Move    Mouse  Look    Shift  Dash", center + Vector2(0, 25), 21, MUTED, true)
-		_text("LMB / RMB / Q  Cast    Space  Repeat spell", center + Vector2(0, 51), 21, MUTED, true)
+		_text(" / ".join(_keys) + "  Cast    Space  Repeat spell", center + Vector2(0, 51), 21, MUTED, true)
 	draw_line(center + Vector2(-194, 72), center + Vector2(194, 72), BORDER)
 
 func _build_sound_controls() -> void:
