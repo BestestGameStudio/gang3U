@@ -4,14 +4,15 @@ extends RefCounted
 ## scene reload cannot accidentally adopt the previous custom mapping.
 const ACTIONS := {
  "move_up": "Move up", "move_down": "Move down", "move_left": "Move left", "move_right": "Move right",
- "dash": "Dash", "spell_slot_1": "Spell slot 1", "spell_slot_2": "Spell slot 2", "spell_slot_3": "Spell slot 3 (Water Shot default)",
+ "dash": "Dash", "jump": "Jump", "spell_slot_1": "Spell slot 1", "spell_slot_2": "Spell slot 2", "spell_slot_3": "Spell slot 3 (Water Shot default)",
  "spell_slot_4": "Spell slot 4", "spell_slot_5": "Spell slot 5", "cast": "Legacy cast", "alternate_cast": "Alternate cast modifier",
  "heal": "Channel heal", "use_consumable": "Use consumable", "equip_panel": "Spell menu", "world_map": "Map"
 }
-const KEYS := {"move_up":KEY_W,"move_down":KEY_S,"move_left":KEY_A,"move_right":KEY_D,"dash":KEY_SHIFT,"spell_slot_3":KEY_Q,"spell_slot_4":KEY_E,"spell_slot_5":KEY_R,"cast":KEY_SPACE,"alternate_cast":KEY_CTRL,"heal":KEY_H,"use_consumable":KEY_C,"equip_panel":KEY_TAB,"world_map":KEY_M}
+const KEYS := {"move_up":KEY_W,"move_down":KEY_S,"move_left":KEY_A,"move_right":KEY_D,"dash":KEY_SHIFT,"jump":KEY_SPACE,"spell_slot_3":KEY_Q,"spell_slot_4":KEY_E,"spell_slot_5":KEY_R,"cast":KEY_SPACE,"first_person_repeat":KEY_G,"alternate_cast":KEY_CTRL,"heal":KEY_H,"use_consumable":KEY_C,"equip_panel":KEY_TAB,"world_map":KEY_M}
 const SECTION := "bindings"
 const HUB_INTERACT := "first_person_interact"
-const FIRST_PERSON_ACTIONS := {HUB_INTERACT: "Interact at hub"}
+const FIRST_PERSON_REPEAT := "first_person_repeat"
+const FIRST_PERSON_ACTIONS := {HUB_INTERACT: "Interact at hub", FIRST_PERSON_REPEAT: "Repeat spell"}
 
 static func slot_action(slot: int) -> StringName:
  return StringName("spell_slot_%d" % (slot + 1))
@@ -41,6 +42,9 @@ static func assign(action: String, event: InputEvent) -> void:
 static func conflict(action: String, event: InputEvent, labels: Dictionary = {}) -> String:
  var actions := ACTIONS.merged(labels, true)
  for other: String in actions:
+  # In the 3D game Space is Jump; legacy `cast` remains bound for the 2D game.
+  if (action == "jump" and other == "cast") or (action == "cast" and other == "jump"):
+   continue
   if other == action or not InputMap.has_action(other):continue
   for existing: InputEvent in InputMap.action_get_events(other):
    if label(existing) == label(event):return actions[other]

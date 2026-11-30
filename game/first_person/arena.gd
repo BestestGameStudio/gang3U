@@ -31,6 +31,8 @@ const PLAYER_HEIGHT := RAPTOR.BOSS_STANDING_HEIGHT * 0.25
 const PLAYER_EYE_HEIGHT := PLAYER_HEIGHT * 0.92
 const PLAYER_RADIUS := PLAYER_HEIGHT * 0.27
 const MOUSE_SENSITIVITY := 0.0023
+const JUMP_VELOCITY := 6.5
+const GRAVITY := 17.0
 const SPAWNS: Array[Vector3] = [
 	Vector3(0.0, 0.0, -6.5),
 	Vector3(-8.5, 0.0, -3.625),
@@ -62,6 +64,7 @@ var _walked: float
 var _dash_left: float
 var _dash_cooldown_left: float
 var _dash_direction := Vector3.ZERO
+var _jump_velocity := 0.0
 var _invulnerable: float
 var _roar_left: float
 var _hurt_left: float
@@ -104,6 +107,7 @@ func _ready() -> void:
 	add_child(_impact_sound)
 	add_child(_caster_sound)
 	add_child(_player_sound)
+	_hud.settings.extra_bindings = KeyBindings.FIRST_PERSON_ACTIONS
 	_hud.settings_opened.connect(_release_mouse)
 	$Interface.add_child(_hud)
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -147,7 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cast(1)
 	elif event.is_action_pressed(KeyBindings.slot_action(2)):
 		_cast(2)
-	elif event.is_action(&"cast"):
+	elif event.is_action(StringName(KeyBindings.FIRST_PERSON_REPEAT)):
 		_repeat_held = event.is_pressed()
 		if _repeat_held:
 			_cast(_selected_slot)
@@ -216,11 +220,18 @@ func _move_direction() -> Vector3:
 
 func _move_player(delta: float) -> void:
 	var previous := _player.position
+	if Input.is_action_just_pressed(&"jump") and is_zero_approx(_player.position.y):
+		_jump_velocity = JUMP_VELOCITY
+	_jump_velocity -= GRAVITY * delta
+	var jump_height := maxf(_player.position.y + _jump_velocity * delta, 0.0)
+	if jump_height == 0.0:
+		_jump_velocity = 0.0
 	var speed := WALK_SPEED * (RAPTOR.BEHAVIOR.ROAR_PLAYER_SPEED_SCALE if _roar_left > 0.0 else 1.0)
 	var dash_step := minf(_dash_left, delta)
 	_dash_left -= dash_step
 	var move_step := _dash_direction * DASH_SPEED * dash_step + _move_direction() * speed * (delta - dash_step)
-	_player.position = (_player.position + move_step).limit_length(ARENA_RADIUS - PLAYER_RADIUS)
+	var horizontal := (Vector3(_player.position.x, 0.0, _player.position.z) + move_step).limit_length(ARENA_RADIUS - PLAYER_RADIUS)
+	_player.position = Vector3(horizontal.x, jump_height, horizontal.z)
 	if _run == Run.APPROACH and dash_step == 0.0:
 		_walked += _player.position.distance_to(previous)
 

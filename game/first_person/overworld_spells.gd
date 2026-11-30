@@ -189,7 +189,7 @@ func replace_spell(old_spell: Spell, new_spell: Spell) -> bool:
 func handle_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
-	if event.is_action(&"cast"):
+	if event.is_action(StringName(KeyBindings.FIRST_PERSON_REPEAT)):
 		_queue_input(&"cast", selected_slot, event)
 		return
 	for slot in _slots.size():

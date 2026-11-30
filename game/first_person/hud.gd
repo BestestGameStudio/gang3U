@@ -54,7 +54,7 @@ func _ready() -> void:
 	settings.binding_labels = KeyBindings.ACTIONS.duplicate()
 	settings.binding_labels.erase("heal")
 	settings.binding_labels.erase("use_consumable")
-	settings.binding_labels["cast"] = "Repeat spell"
+	settings.binding_labels.erase("cast")
 	settings.binding_labels["equip_panel"] = "Spell Directory"
 	settings.binding_labels["world_map"] = "Fight menu"
 	if settings.dev_progress == null:

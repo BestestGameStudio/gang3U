@@ -26,6 +26,7 @@ const DASH_TIME := 0.13
 const DASH_COOLDOWN := 0.60
 const MOUSE_SENSITIVITY := 0.0023
 const GRAVITY := 17.0
+const JUMP_VELOCITY := 6.5
 const MAX_HEALTH := 100
 const DAMAGE_GRACE := 0.48
 const KNOCKBACK_TIME := 0.34
@@ -359,6 +360,8 @@ func _move_player(delta: float) -> void:
 		velocity = sanctum.global_basis * (destination - previous) / delta
 	_player.velocity.x = velocity.x
 	_player.velocity.z = velocity.z
+	if Input.is_action_just_pressed(&"jump") and _player.is_on_floor():
+		_player.velocity.y = JUMP_VELOCITY
 	_player.velocity.y -= GRAVITY * delta
 	_player.move_and_slide()
 	if _player.position.y < TERRAIN.SEA_LEVEL - 3.0:
