@@ -135,7 +135,7 @@ func _owned_in_chain(root: Spell, chain: Array[SpellUpgrade]) -> Spell:
 func _build_slots(spell: Spell) -> void:
 	var slots: Array[Spell] = _caster.get_slots()
 	var current_slot := slots.find(spell)
-	var caption := "Equip to a slot" if current_slot == -1 else "Equipped to %s" % SPELLS.SLOT_KEYS[current_slot]
+	var caption := "Equip to a slot" if current_slot == -1 else "Equipped to %s" % SpellCaster.slot_key_label(current_slot)
 	_details.add_child(label(caption, 20, HUD.MUTED))
 	var keys := HBoxContainer.new()
 	keys.add_theme_constant_override("separation", 5)
@@ -143,7 +143,7 @@ func _build_slots(spell: Spell) -> void:
 	for index in slots.size():
 		var button := Button.new()
 		button.name = "EquipSlot%d" % index
-		button.text = SPELLS.SLOT_KEYS[index]
+		button.text = SpellCaster.slot_key_label(index)
 		button.add_theme_font_size_override("font_size", 20)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.disabled = current_slot == index

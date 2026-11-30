@@ -44,6 +44,7 @@ var _dressing: DRESSING
 var _entrances: ENTRANCES
 var _hud := HUD.new()
 var _player_sound := AudioStreamPlayer.new()
+var _music := MusicDirector.new()
 var _player_health := MAX_HEALTH
 var _damage_grace := 0.0
 var _hurt_left := 0.0
@@ -63,6 +64,7 @@ var _shop := SHOP.new()
 var _sanctum_coins: int
 var _hub_panels: Array[HUB_PANEL] = []
 var _active_hub_panel: HUB_PANEL
+var _spell_directory: DIRECTORY_PANEL
 var _hub_prompt := Label.new()
 
 
@@ -92,13 +94,20 @@ func _ready() -> void:
 	add_child(_spells)
 	_player_sound.volume_db = -5.0
 	add_child(_player_sound)
+	_music.name = "MusicDirector"
+	add_child(_music)
+	_mount_hub_services()
+	_hud.settings.dev_wallet = _shop.wallet()
+	_hud.settings.dev_progress = _spells.progress
+	_hud.settings.extra_bindings = KeyBindings.FIRST_PERSON_ACTIONS
+	_hud.settings_opened.connect(_set_mouse.bind(false))
 	$Interface.add_child(_hud)
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_hud.configure(_spells.get_slots(), SANCTUM.MAX_HEALTH, _entry_title, false, "Step onto the seal to awaken the Sunbound Sovereign", SPELLS.SLOT_KEYS)
+	_hud.configure(_spells.get_slots(), SANCTUM.MAX_HEALTH, _entry_title, false, "Step onto the seal to awaken the Sunbound Sovereign")
 	_spells.slots_changed.connect(func(): _hud.set_spells(_spells.get_slots()))
-	_mount_hub_services()
+	_music.start_overworld()
 	_set_mouse(false)
 
 
@@ -106,9 +115,9 @@ func _mount_hub_services() -> void:
 	_shop.setup_overworld(_spells.has_spell, _spells.unlock_spell)
 	add_child(_shop)
 	_enemies.enemy_defeated.connect(_shop.on_enemy_defeated)
-	var directory := DIRECTORY_PANEL.new()
-	directory.setup(_spells)
-	_hub_panels.assign([BESTIARY_PANEL.new(), directory, _shop.panel])
+	_spell_directory = DIRECTORY_PANEL.new()
+	_spell_directory.setup(_spells)
+	_hub_panels.assign([BESTIARY_PANEL.new(), _spell_directory, _shop.panel])
 	for panel: HUB_PANEL in _hub_panels:
 		$Interface.add_child(panel)
 		panel.closed.connect(_close_hub_panel)
@@ -140,15 +149,11 @@ func _nearest_hub_station() -> int:
 	return nearest
 
 
-func _open_hub_panel() -> bool:
-	var index := _nearest_hub_station()
-	if index == -1:
-		return false
-	_active_hub_panel = _hub_panels[index]
+func _open_hub_panel(panel: HUB_PANEL) -> void:
+	_active_hub_panel = panel
 	_set_mouse(false)
 	_hud.hide()
 	_active_hub_panel.open()
-	return true
 
 
 func _close_hub_panel() -> void:
@@ -175,6 +180,8 @@ func _mount_entrances(sanctum_center: Vector2) -> void:
 func _mount_sanctum() -> void:
 	_entrances.reset_sanctum()
 	_entrances.sanctum.player_hit.connect(_on_sanctum_player_hit)
+	_entrances.sanctum.started.connect(_music.start_statue_boss)
+	_entrances.sanctum.defeated.connect(_music.on_statue_fight_won)
 	_entrances.sanctum.defeated.connect(_on_sanctum_defeated)
 
 
@@ -211,6 +218,7 @@ func _on_sanctum_defeated() -> void:
 
 
 func _retry_sanctum() -> void:
+	_music.stop_boss()
 	_mount_sanctum()
 	resume_at(_sanctum_checkpoint, _sanctum_yaw)
 	_player_health = MAX_HEALTH
@@ -241,40 +249,39 @@ func resume_at(point: Vector2, yaw: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if _active_hub_panel != null:
-		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+		if event.is_action_pressed(&"ui_cancel") or (_active_hub_panel == _spell_directory and event.is_action_pressed(&"equip_panel")):
 			get_viewport().set_input_as_handled()
 			_active_hub_panel.close()
 		return
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if _hud.settings.is_open() or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_M:
-			get_viewport().set_input_as_handled()
-			_hud.open_fight_menu()
-		elif event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and not get_viewport().gui_get_focus_owner() is Button:
+		if event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and not event.is_action_pressed(&"world_map") and not get_viewport().gui_get_focus_owner() is Button:
 			get_viewport().set_input_as_handled()
 			_resume_or_retry()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _active_hub_panel != null:
+	if _active_hub_panel != null or _hud.settings.is_open():
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_E and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _open_hub_panel():
-			get_viewport().set_input_as_handled()
-			return
-		if event.physical_keycode == KEY_ESCAPE:
-			_set_mouse(false)
-			get_viewport().set_input_as_handled()
-			return
-		if event.physical_keycode == KEY_M:
-			_set_mouse(false)
-			get_viewport().set_input_as_handled()
-			_hud.open_fight_menu()
-			return
+	if event.is_action_pressed(&"world_map"):
+		_set_mouse(false)
+		get_viewport().set_input_as_handled()
+		_hud.open_fight_menu()
+		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_resume_or_retry()
+		return
+	if event.is_action_pressed(&"equip_panel"):
+		get_viewport().set_input_as_handled()
+		_open_hub_panel(_spell_directory)
+		return
+	if event.is_action_pressed(KeyBindings.HUB_INTERACT):
+		var station := _nearest_hub_station()
+		if station != -1:
+			get_viewport().set_input_as_handled()
+			_open_hub_panel(_hub_panels[station])
 		return
 	if event is InputEventMouseMotion:
 		_player.rotate_y(-event.screen_relative.x * MOUSE_SENSITIVITY)
@@ -441,7 +448,7 @@ func _update_hud() -> void:
 	var station := _nearest_hub_station() if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else -1
 	_hub_prompt.visible = station != -1
 	if station != -1:
-		_hub_prompt.text = "E  %s" % DRESSING.HUB_TITLES[station]
+		_hub_prompt.text = "%s  %s" % [KeyBindings.action_label(KeyBindings.HUB_INTERACT), DRESSING.HUB_TITLES[station]]
 	var status := ""
 	var defeated := _player_health == 0
 	if defeated:

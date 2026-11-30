@@ -54,6 +54,10 @@ func on_enemy_defeated() -> void:
 	_wallet.add(ENEMY_COINS)
 
 
+func wallet() -> CurrencyWallet:
+	return _wallet
+
+
 func on_sanctum_victory(coins: int) -> void:
 	_wallet.add(coins)
 	on_dungeon_victory()

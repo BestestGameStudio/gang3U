@@ -7,12 +7,17 @@ const MUTED := Color("#a8bec5")
 const BORDER := Color("#4d6269")
 const CYAN := Color("#69edff")
 const DARK := Color(0.035, 0.07, 0.105, 0.91)
-const SPELL_KEYS: Array[String] = ["LMB", "RMB", "Q"]
+
+signal settings_opened
 
 var settings_path := SettingsPanel.SETTINGS_PATH
+var settings := SettingsPanel.new()
 
 var _spells: Array[Spell] = []
-var _keys: Array[String] = SPELL_KEYS
+var _keys: Array[String] = []
+var _move_keys: String
+var _dash_key: String
+var _repeat_key: String
 var _icons: Array[Texture2D] = []
 var _cooldowns := PackedFloat32Array([0.0, 0.0, 0.0])
 var _hp: int
@@ -34,6 +39,7 @@ var _width: float
 var _height: float
 var _sound_controls: HBoxContainer
 var _fight_menu_button: Button
+var _settings_button: Button
 var _return_scene := TRAVEL.CHOOSER
 var _encounter_title: String
 var _volume_slider: HSlider
@@ -43,24 +49,60 @@ var _volume: float
 var _last_audible_volume: float
 
 func _ready() -> void:
-	_volume = SettingsPanel.load_master_volume(settings_path)
+	settings.name = "SettingsPanel"
+	settings.settings_path = settings_path
+	settings.binding_labels = KeyBindings.ACTIONS.duplicate()
+	settings.binding_labels.erase("heal")
+	settings.binding_labels.erase("use_consumable")
+	settings.binding_labels["cast"] = "Repeat spell"
+	settings.binding_labels["equip_panel"] = "Spell Directory"
+	settings.binding_labels["world_map"] = "Fight menu"
+	if settings.dev_progress == null:
+		settings.binding_labels.erase("equip_panel")
+		settings.binding_labels.erase("alternate_cast")
+		settings.binding_labels.erase("spell_slot_4")
+		settings.binding_labels.erase("spell_slot_5")
+	settings.binding_labels.merge(settings.extra_bindings)
+	settings.show_dev_tools = settings.dev_progress != null
+	add_child(settings)
+	_volume = settings.master_volume
 	_last_audible_volume = _volume if _volume > 0.0 else SettingsPanel.load_last_audible_master_volume(settings_path)
-	SettingsPanel.apply_master_volume(_volume)
 	_build_sound_controls()
 	_build_fight_menu_button()
+	_build_settings_button()
+	settings.master_volume_changed.connect(_on_master_volume_changed)
+	settings.bindings_changed.connect(_refresh_bindings)
+	settings.opened.connect(func() -> void:
+		settings_opened.emit()
+		hide()
+	)
+	settings.closed.connect(show)
 	resized.connect(_layout_sound_controls)
 	_layout_sound_controls()
 
-func configure(spells: Array[Spell], boss_max_health: int, encounter_title: String, from_overworld := false, approach_prompt := "", keys: Array[String] = SPELL_KEYS) -> void:
+func configure(spells: Array[Spell], boss_max_health: int, encounter_title: String, from_overworld := false, approach_prompt := "") -> void:
 	_encounter_title = encounter_title
 	_boss_max_health = boss_max_health
-	_keys = keys
 	var destination := "the clearing" if encounter_title == "Forest Raptor" else "the sanctum"
 	_approach_prompt = approach_prompt if not approach_prompt.is_empty() else "Walk into " + destination
 	if from_overworld:
 		_return_scene = TRAVEL.WORLD
-		_fight_menu_button.text = "M   Overworld"
 	set_spells(spells)
+	_refresh_bindings()
+
+func _refresh_bindings() -> void:
+	_keys.clear()
+	for slot in _spells.size():
+		_keys.append(SpellCaster.slot_key_label(slot))
+	var move_labels: Array[String] = []
+	for action in ["move_up", "move_left", "move_down", "move_right"]:
+		move_labels.append(KeyBindings.action_label(action))
+	_move_keys = "/".join(move_labels)
+	_dash_key = KeyBindings.action_label("dash")
+	_repeat_key = KeyBindings.action_label("cast")
+	var menu_caption := "Overworld" if _return_scene == TRAVEL.WORLD else "Fight menu"
+	_fight_menu_button.text = "%s   %s" % [KeyBindings.action_label("world_map"), menu_caption]
+	queue_redraw()
 
 func set_spells(spells: Array[Spell]) -> void:
 	_spells = spells
@@ -95,6 +137,7 @@ func present(health: int, boss_health: int, cooldowns: PackedFloat32Array, selec
 	_continue_after_victory = continue_after_victory
 	_sound_controls.visible = not status.is_empty()
 	_fight_menu_button.visible = _sound_controls.visible
+	_settings_button.visible = _sound_controls.visible
 	queue_redraw()
 
 func _draw() -> void:
@@ -114,7 +157,7 @@ func _draw() -> void:
 	_player_bar()
 	_spell_slots(center.x)
 	if _status.is_empty():
-		_text("ESC  Pause", Vector2(_width - 100, _height - 21), 18, MUTED)
+		_text("ESC  Settings", Vector2(_width - 110, _height - 21), 18, MUTED)
 	else:
 		_menu(center)
 
@@ -144,7 +187,7 @@ func _spell_slots(center_x: float) -> void:
 		var dash_slot := slot == _keys.size()
 		var accent := spell.projectile_color.lightened(0.22) if spell != null else Color("#a8c6cb")
 		_panel(frame, accent if primary else BORDER)
-		_text("SHIFT" if dash_slot else _keys[slot], frame.position + Vector2(9, 17), 17, accent)
+		_text(_dash_key if dash_slot else _keys[slot], frame.position + Vector2(9, 17), 17, accent)
 		var spell_name := "Dash" if dash_slot else ""
 		var recovery := _dash if dash_slot else 0.0
 		if spell != null:
@@ -187,8 +230,8 @@ func _menu(center: Vector2) -> void:
 		action = "continue"
 	_text("Click or press Enter to " + action, center + Vector2(0, -14), 25, CYAN, true)
 	if not _finished and not _continue_after_victory:
-		_text("WASD  Move    Mouse  Look    Shift  Dash", center + Vector2(0, 25), 21, MUTED, true)
-		_text(" / ".join(_keys) + "  Cast    Space  Repeat spell", center + Vector2(0, 51), 21, MUTED, true)
+		_text("%s  Move    Mouse  Look    %s  Dash" % [_move_keys, _dash_key], center + Vector2(0, 25), 21, MUTED, true)
+		_text("%s  Cast    %s  Repeat spell" % [" / ".join(_keys), _repeat_key], center + Vector2(0, 51), 21, MUTED, true)
 	draw_line(center + Vector2(-194, 72), center + Vector2(194, 72), BORDER)
 
 func _build_sound_controls() -> void:
@@ -236,11 +279,19 @@ func _build_sound_controls() -> void:
 func _build_fight_menu_button() -> void:
 	_fight_menu_button = Button.new()
 	_fight_menu_button.name = "FightMenuButton"
-	_fight_menu_button.text = "M   Fight menu"
 	_fight_menu_button.add_theme_font_size_override("font_size", 21)
 	UiStyle.style_button(_fight_menu_button, BORDER)
 	_fight_menu_button.pressed.connect(open_fight_menu)
 	add_child(_fight_menu_button)
+
+func _build_settings_button() -> void:
+	_settings_button = Button.new()
+	_settings_button.name = "SettingsButton"
+	_settings_button.text = "Settings"
+	_settings_button.add_theme_font_size_override("font_size", 21)
+	UiStyle.style_button(_settings_button, BORDER)
+	_settings_button.pressed.connect(settings.open)
+	add_child(_settings_button)
 
 func open_fight_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -252,18 +303,22 @@ func _layout_sound_controls() -> void:
 	_sound_controls.position = size * 0.5 + Vector2(-194, 86) * scale_factor
 	_sound_controls.size = Vector2(388, 34)
 	_fight_menu_button.scale = Vector2.ONE * scale_factor
-	_fight_menu_button.position = size * 0.5 + Vector2(-82, 138) * scale_factor
-	_fight_menu_button.size = Vector2(164, 34)
+	_fight_menu_button.position = size * 0.5 + Vector2(7, 138) * scale_factor
+	_fight_menu_button.size = Vector2(187, 34)
+	_settings_button.scale = Vector2.ONE * scale_factor
+	_settings_button.position = size * 0.5 + Vector2(-194, 138) * scale_factor
+	_settings_button.size = Vector2(187, 34)
 
 func _hud_scale() -> float:
 	return maxf(0.5, minf(size.x / 960.0, size.y / 640.0))
 
 func _on_volume_changed(percent: float) -> void:
-	_volume = percent * 0.01
+	settings.set_master_volume(percent * 0.01)
+
+func _on_master_volume_changed(volume: float) -> void:
+	_volume = volume
 	if _volume > 0.0:
 		_last_audible_volume = _volume
-	SettingsPanel.apply_master_volume(_volume)
-	SettingsPanel.save_master_volume(_volume, settings_path, _last_audible_volume)
 	_sync_sound_controls()
 
 func _toggle_mute() -> void:

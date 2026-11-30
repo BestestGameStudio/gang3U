@@ -10,10 +10,16 @@ const ACTIONS := {
 }
 const KEYS := {"move_up":KEY_W,"move_down":KEY_S,"move_left":KEY_A,"move_right":KEY_D,"dash":KEY_SHIFT,"spell_slot_3":KEY_Q,"spell_slot_4":KEY_E,"spell_slot_5":KEY_R,"cast":KEY_SPACE,"alternate_cast":KEY_CTRL,"heal":KEY_H,"use_consumable":KEY_C,"equip_panel":KEY_TAB,"world_map":KEY_M}
 const SECTION := "bindings"
+const HUB_INTERACT := "first_person_interact"
+const FIRST_PERSON_ACTIONS := {HUB_INTERACT: "Interact at hub"}
+
+static func slot_action(slot: int) -> StringName:
+ return StringName("spell_slot_%d" % (slot + 1))
+
 static func default_event(action: String) -> InputEvent:
  if action in ["spell_slot_1", "spell_slot_2"]:
   var m := InputEventMouseButton.new();m.button_index = MOUSE_BUTTON_LEFT if action == "spell_slot_1" else MOUSE_BUTTON_RIGHT;return m
- var k := InputEventKey.new();k.physical_keycode = KEYS.get(action, 0);return k
+ var k := InputEventKey.new();k.physical_keycode = KEY_F if action == HUB_INTERACT else KEYS.get(action, 0);return k
 static func normalized(event: InputEvent) -> InputEvent:
  if event is InputEventKey:
   var k := InputEventKey.new();k.physical_keycode = event.physical_keycode if event.physical_keycode else event.keycode;return k
@@ -32,33 +38,56 @@ static func assign(action: String, event: InputEvent) -> void:
  if not InputMap.has_action(action):InputMap.add_action(action)
  Input.action_release(action)
  InputMap.action_erase_events(action);InputMap.action_add_event(action,event)
-static func conflict(action: String, event: InputEvent) -> String:
- for other: String in ACTIONS:
-  if other == action:continue
+static func conflict(action: String, event: InputEvent, labels: Dictionary = {}) -> String:
+ var actions := ACTIONS.merged(labels, true)
+ for other: String in actions:
+  if other == action or not InputMap.has_action(other):continue
   for existing: InputEvent in InputMap.action_get_events(other):
-   if label(existing) == label(event):return ACTIONS[other]
+   if label(existing) == label(event):return actions[other]
  return ""
-static func load_saved(path: String) -> void:
+static func load_saved(path: String, extras: Dictionary = {}) -> void:
+ var cfg := ConfigFile.new()
+ cfg.load(path)
+ for action: String in ACTIONS:
+  var saved := _saved_event(cfg, action)
+  assign(action, saved if saved != null else default_event(action))
+ for action: String in extras:
+  var candidate := _saved_event(cfg, action)
+  if candidate == null:
+   candidate = default_event(action)
+  # A first-person action may be added after a player customized the shared keys.
+  if not conflict(action, candidate, extras).is_empty():
+   var fallback := default_event(action) as InputEventKey
+   for code in range(KEY_A, KEY_Z + 1):
+    fallback.physical_keycode = code
+    if conflict(action, fallback, extras).is_empty():
+     candidate = fallback
+     break
+  assign(action, candidate)
+
+static func _saved_event(cfg: ConfigFile, action: String) -> InputEvent:
+ var raw: Variant = cfg.get_value(SECTION, action, {})
+ if not raw is Dictionary:
+  return null
+ var code := int(raw.get("code", 0))
+ if raw.get("type") == "key" and code > 0 and code != KEY_ESCAPE:
+  var key := InputEventKey.new()
+  key.physical_keycode = code
+  return key
+ if raw.get("type") == "mouse" and code in [1, 2, 3, 8, 9]:
+  var mouse := InputEventMouseButton.new()
+  mouse.button_index = code
+  return mouse
+ return null
+
+static func save(path: String, extras: Dictionary = {}) -> Error:
  var cfg := ConfigFile.new();cfg.load(path)
- for action: String in ACTIONS:
-  assign(action,default_event(action))
- for action: String in ACTIONS:
-  var raw: Variant=cfg.get_value(SECTION,action,{})
-  if not raw is Dictionary:continue
-  var ev:InputEvent
-  if raw.get("type") == "key" and int(raw.get("code",0)) > 0 and int(raw.code) != KEY_ESCAPE:
-   ev=InputEventKey.new();ev.physical_keycode=int(raw.code)
-  elif raw.get("type") == "mouse" and int(raw.get("code",0)) in [1,2,3,8,9]:
-   ev=InputEventMouseButton.new();ev.button_index=int(raw.code)
-  if ev != null:assign(action,ev)
-static func save(path: String) -> Error:
- var cfg := ConfigFile.new();cfg.load(path)
- for action: String in ACTIONS:
+ for action: String in ACTIONS.merged(extras):
   var events := InputMap.action_get_events(action)
   if events.is_empty():continue
   var e:InputEvent=events[0]
   cfg.set_value(SECTION,action,{"type":"key" if e is InputEventKey else "mouse","code":e.physical_keycode if e is InputEventKey else e.button_index})
  return cfg.save(path)
-static func reset(path: String) -> Error:
- for action: String in ACTIONS:assign(action,default_event(action))
- return save(path)
+static func reset(path: String, extras: Dictionary = {}) -> Error:
+ for action: String in ACTIONS.merged(extras):assign(action,default_event(action))
+ return save(path, extras)
