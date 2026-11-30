@@ -22,9 +22,19 @@ const DEFAULT_MASTER := 1.0
 const DISPLAY_SECTION := "display"
 const KEY_SHOW_FPS := "show_fps"
 
+signal opened
+signal closed
+signal bindings_changed
+signal master_volume_changed(volume: float)
+
 ## Overridable so the test harness never touches the real settings file.
 var settings_path := SETTINGS_PATH
 var master_volume := DEFAULT_MASTER
+var binding_labels := KeyBindings.ACTIONS
+var extra_bindings: Dictionary = {}
+var show_dev_tools := true
+var dev_wallet: CurrencyWallet
+var dev_progress: SpellProgress
 ## #826: small FPS readout in the top-right corner, off by default.
 var show_fps := false
 
@@ -51,7 +61,7 @@ func _ready() -> void:
 	layer = 10
 	master_volume = load_master_volume(settings_path)
 	apply_master_volume(master_volume)
-	KeyBindings.load_saved(settings_path)
+	KeyBindings.load_saved(settings_path, extra_bindings)
 	show_fps = load_show_fps(settings_path)
 	_build_ui()
 	_build_fps_label()
@@ -161,12 +171,14 @@ static func save_master_volume(v: float, path: String = SETTINGS_PATH, last_audi
 	cfg.save(path)
 
 func set_master_volume(v: float) -> void:
+	var previous_volume := master_volume
 	master_volume = clampf(v, 0.0, 1.0)
 	apply_master_volume(master_volume)
-	save_master_volume(master_volume, settings_path)
+	save_master_volume(master_volume, settings_path, previous_volume)
 	if _slider != null and not is_equal_approx(_slider.value, master_volume * 100.0):
 		_slider.set_value_no_signal(master_volume * 100.0)
 	_refresh_label()
+	master_volume_changed.emit(master_volume)
 
 func _apply_shown(shown: bool) -> void:
 	_backdrop.visible = shown
@@ -175,13 +187,19 @@ func is_open() -> bool:
 	return _backdrop != null and _backdrop.visible
 
 func open() -> void:
+	if is_open():
+		return
 	_refresh_dev_tools()
 	_set_shown(true)
+	opened.emit()
 
 func close() -> void:
+	var was_open := is_open()
 	_capture_action = ""
 	_refresh_bindings()
 	_set_shown(false)
+	if was_open:
+		closed.emit()
 
 ## True when some other panel (map, equip, fast travel) is open.
 func _other_modal_open() -> bool:
@@ -265,7 +283,8 @@ func _build_ui() -> void:
 	_fps_check.toggled.connect(set_show_fps)
 	box.add_child(_fps_check)
 
-	_build_dev_tools(box)
+	if show_dev_tools:
+		_build_dev_tools(box)
 	_build_bindings(box)
 
 	var close_button := Button.new()
@@ -296,11 +315,11 @@ func _build_bindings(box: VBoxContainer) -> void:
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(rows)
-	for action: String in KeyBindings.ACTIONS:
+	for action: String in binding_labels:
 		var row := HBoxContainer.new()
 		rows.add_child(row)
 		var label := Label.new()
-		label.text = KeyBindings.ACTIONS[action]
+		label.text = binding_labels[action]
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.add_theme_font_size_override("font_size", 18)
 		row.add_child(label)
@@ -331,14 +350,15 @@ func _refresh_bindings() -> void:
 
 func begin_rebind(action: String) -> void:
 	_capture_action = action
-	_binding_status.text = "Press a key or mouse button for %s. Esc cancels." % KeyBindings.ACTIONS[action]
+	_binding_status.text = "Press a key or mouse button for %s. Esc cancels." % binding_labels[action]
 	_refresh_bindings()
 
 func reset_bindings() -> void:
 	_capture_action = ""
-	var error := KeyBindings.reset(settings_path)
+	var error := KeyBindings.reset(settings_path, extra_bindings)
 	_binding_status.text = "Default controls restored." if error == OK else "Controls reset, but could not save preferences."
 	_refresh_bindings()
+	bindings_changed.emit()
 
 func _input(event: InputEvent) -> void:
 	if not is_open() or _capture_action.is_empty(): return
@@ -354,15 +374,16 @@ func _input(event: InputEvent) -> void:
 	if candidate == null:
 		_binding_status.text = "Use a keyboard key or mouse button, not the wheel. Esc cancels."
 		return
-	var used_by := KeyBindings.conflict(_capture_action, candidate)
+	var used_by := KeyBindings.conflict(_capture_action, candidate, binding_labels)
 	if not used_by.is_empty():
 		_binding_status.text = "%s is already used by %s. Choose another input or Esc." % [KeyBindings.label(candidate), used_by]
 		return
 	KeyBindings.assign(_capture_action, candidate)
-	var error := KeyBindings.save(settings_path)
+	var error := KeyBindings.save(settings_path, extra_bindings)
 	_binding_status.text = "Binding saved." if error == OK else "Binding changed, but could not save preferences."
 	_capture_action = ""
 	_refresh_bindings()
+	bindings_changed.emit()
 
 ## These are absolute run-state edits, not additions or permanent settings.
 func _build_dev_tools(box: VBoxContainer) -> void:
@@ -413,10 +434,15 @@ func _dev_count_row(box: VBoxContainer, caption: String, id: String) -> SpinBox:
 	return count
 
 func _dev_progress() -> SpellProgress:
-	return get_node_or_null("../SpellProgress") as SpellProgress
+	return dev_progress if dev_progress != null else get_node_or_null("../SpellProgress") as SpellProgress
+
+func _dev_wallet() -> CurrencyWallet:
+	return dev_wallet if dev_wallet != null else Run.wallet()
 
 func _refresh_dev_tools() -> void:
-	var wallet := Run.wallet()
+	if not show_dev_tools:
+		return
+	var wallet := _dev_wallet()
 	var progress := _dev_progress()
 	_gold_set.disabled = wallet == null
 	_token_set.disabled = progress == null
@@ -428,7 +454,7 @@ func _refresh_dev_tools() -> void:
 		_token_input.set_value_no_signal(progress.upgrade_tokens())
 
 func _set_dev_gold() -> void:
-	var wallet := Run.wallet()
+	var wallet := _dev_wallet()
 	if wallet == null:
 		return
 	_gold_input.apply() # Commit text even when Set is clicked before Enter.

@@ -32,25 +32,30 @@ Contributor working agreements: [INSTINCT.md](INSTINCT.md). Agent notes: [CLAUDE
 - `.github/workflows/` - web build/deploy, the test gate and the Claude agent jobs (ARCHITECTURE.md D20).
 - `build/` - local export output, git-ignored.
 
-## First-person controls
+## Default first-person controls
 
 | Input | Action |
 | --- | --- |
 | Click or Enter | Start, resume, retry, or continue exploring after a Sanctum victory |
 | Mouse | Look and aim |
 | WASD | Move |
-| Left mouse button | Fire Ball |
-| Right mouse button | Mana Shot |
-| Q | Water Shot. Press again while the shot is flying to redirect it once. |
+| Left mouse button | Spell slot 1, Fire Ball by default |
+| Right mouse button | Spell slot 2, Mana Shot by default |
+| Q | Spell slot 3, Water Shot by default. Press again while the shot is flying to redirect it once. |
+| E and R | Spell slots 4 and 5 in the overworld |
 | Space | Repeat the last selected spell |
 | Shift | Dash |
-| Esc | Pause and release the mouse |
-| M or **Fight menu** | Return to fight selection from pause, victory, or defeat |
+| Ctrl | Use a spell's alternate cast in the overworld |
+| Tab | Open or close the Spell Directory in the overworld |
+| F | Interact at a hub counter |
+| Esc | Open or close Settings and release the mouse |
+| M, **Fight menu**, or **Overworld** | Return to fight selection from the pause or result screen. If you entered an arena from the overworld, you return there. During overworld play, M also opens fight selection. |
 
 Land a spell hit while a charging raptor is cyan to counter its bite.
 A counter against the boss triggers a roar and a sequence of close-range attacks.
 
-Press Esc to open the menu during a run. Change **Master volume** or select **Mute**.
+Open **Settings** to change keybindings, adjust **Master volume**, or show the FPS counter.
+The pause menu also has a **Mute** button.
 **Unmute** restores the previous volume, even after a restart.
 
 **Web export contract:**

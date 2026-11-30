@@ -104,6 +104,7 @@ func _ready() -> void:
 	add_child(_impact_sound)
 	add_child(_caster_sound)
 	add_child(_player_sound)
+	_hud.settings_opened.connect(_release_mouse)
 	$Interface.add_child(_hud)
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -112,47 +113,46 @@ func _ready() -> void:
 	_update_hud()
 
 func _input(event: InputEvent) -> void:
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if _hud.settings.is_open() or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_M:
-			get_viewport().set_input_as_handled()
-			_hud.open_fight_menu()
-		elif (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER) and not get_viewport().gui_get_focus_owner() is Button:
+		if event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and not event.is_action_pressed(&"world_map") and not get_viewport().gui_get_focus_owner() is Button:
 			get_viewport().set_input_as_handled()
 			_resume_or_retry()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_ESCAPE:
-			_release_mouse()
-			return
+	if _hud.settings.is_open():
+		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.is_action_pressed(&"world_map"):
+			get_viewport().set_input_as_handled()
+			_hud.open_fight_menu()
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_resume_or_retry()
 		return
 	if event is InputEventMouseMotion:
 		_player.rotate_y(-event.screen_relative.x * MOUSE_SENSITIVITY)
 		_pitch = clampf(_pitch - event.screen_relative.y * MOUSE_SENSITIVITY, -1.36, 1.36)
 		_camera.rotation.x = _pitch
-	elif event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			_fire_held = event.pressed
-			if _fire_held:
-				_cast(0)
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			_mana_held = event.pressed
-			if _mana_held:
-				_cast(1)
-	elif event is InputEventKey and not event.echo:
-		if event.physical_keycode == KEY_Q and event.pressed:
-			_cast(2)
-		elif event.is_action(&"cast"):
-			_repeat_held = event.pressed
-			if _repeat_held:
-				_cast(_selected_slot)
-		elif event.is_action_pressed(&"dash"):
-			_dash()
+		return
+	if event.is_echo():
+		return
+	if event.is_action(KeyBindings.slot_action(0)):
+		_fire_held = event.is_pressed()
+		if _fire_held:
+			_cast(0)
+	elif event.is_action(KeyBindings.slot_action(1)):
+		_mana_held = event.is_pressed()
+		if _mana_held:
+			_cast(1)
+	elif event.is_action_pressed(KeyBindings.slot_action(2)):
+		_cast(2)
+	elif event.is_action(&"cast"):
+		_repeat_held = event.is_pressed()
+		if _repeat_held:
+			_cast(_selected_slot)
+	elif event.is_action_pressed(&"dash"):
+		_dash()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:

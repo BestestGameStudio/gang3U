@@ -14,7 +14,6 @@ const SANCTUM := preload("res://game/first_person/sandstone_encounter.gd")
 const EFFECTS := preload("res://game/first_person/overworld_spell_effects.gd")
 const FIRE_CAST := preload("res://assets/audio/sfx/fireball_cast_soft.ogg")
 const IMPACT := preload("res://assets/audio/sfx/fireball_impact.ogg")
-const SLOT_KEYS: Array[String] = ["LMB", "RMB", "Q", "F", "R"]
 const SAVE_KEY := &"first_person_spell_progress"
 const METERS := 1.0 / TERRAIN.PIXELS_PER_METER
 const STARTING_SPELLS: Array[Spell] = [
@@ -76,8 +75,8 @@ func _init(camera: Camera3D) -> void:
 	_camera = camera
 	_player = camera.get_parent() as CharacterBody3D
 	_slots.assign(STARTING_SPELLS)
-	_slots.resize(SLOT_KEYS.size())
-	cooldowns.resize(SLOT_KEYS.size())
+	_slots.resize(SpellCaster.SLOT_COUNT)
+	cooldowns.resize(SpellCaster.SLOT_COUNT)
 	_caster_sound.stream = FIRE_CAST
 	_caster_sound.volume_db = -9.0
 	_impact_sound.stream = IMPACT
@@ -125,10 +124,6 @@ func get_slots() -> Array[Spell]:
 
 func get_slot_spell(slot: int) -> Spell:
 	return _slots[slot] if slot >= 0 and slot < _slots.size() else null
-
-
-static func slot_key_label(slot: int) -> String:
-	return SLOT_KEYS[slot] if slot >= 0 and slot < SLOT_KEYS.size() else ""
 
 
 func has_spell(spell: Spell) -> bool:
@@ -192,25 +187,19 @@ func replace_spell(old_spell: Spell, new_spell: Spell) -> bool:
 
 
 func handle_input(event: InputEvent) -> void:
-	var slot := -1
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			slot = 0
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			slot = 1
-	elif event is InputEventKey and not event.echo:
-		match event.physical_keycode:
-			KEY_Q: slot = 2
-			KEY_F: slot = 3
-			KEY_R: slot = 4
-		if event.is_action(&"cast"):
-			_queue_input(&"repeat", selected_slot, event)
+	if event.is_echo():
+		return
+	if event.is_action(&"cast"):
+		_queue_input(&"cast", selected_slot, event)
+		return
+	for slot in _slots.size():
+		var action := KeyBindings.slot_action(slot)
+		if event.is_action(action):
+			_queue_input(action, slot, event)
 			return
-	if slot >= 0:
-		_queue_input(StringName("slot_%d" % slot), slot, event)
 
 
-func _queue_input(action: StringName, slot: int, event: InputEventWithModifiers) -> void:
+func _queue_input(action: StringName, slot: int, event: InputEvent) -> void:
 	if event.is_pressed():
 		_held[action] = slot
 	elif not _held.has(action):
@@ -218,7 +207,8 @@ func _queue_input(action: StringName, slot: int, event: InputEventWithModifiers)
 	else:
 		slot = _held[action]
 		_held.erase(action)
-	for command in _router.sample(action, get_slot_spell(slot), event.is_pressed(), event.ctrl_pressed, 0.0):
+	var alternate := Input.is_action_pressed(&"alternate_cast")
+	for command in _router.sample(action, get_slot_spell(slot), event.is_pressed(), alternate, 0.0):
 		command["slot"] = slot
 		_cast_queue.append(command)
 

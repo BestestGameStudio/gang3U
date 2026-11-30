@@ -1,6 +1,7 @@
 extends Node3D
 
 signal player_hit(amount: int, knockback: Vector3)
+signal started
 signal defeated
 
 const ACTOR := preload("res://game/first_person/sandstone_actor.gd")
@@ -26,7 +27,6 @@ const SWEEP_RADIUS := 245.0 / METER
 const SLAM_RADIUS := 145.0 / METER
 const DASH_RADIUS := 56.0 / METER
 const BASH_RADIUS := 66.0 / METER
-const MUSIC := preload("res://assets/audio/music/statue_boss_pharaohs_wrath.ogg")
 const SPEAR_SOUND := preload("res://assets/audio/sfx/statue_spear_throw_v2.ogg")
 const POSSESS_SOUND := preload("res://assets/audio/sfx/statue_possession_v8d.ogg")
 
@@ -106,7 +106,6 @@ var _shield_healing: float
 var _telegraph: Node3D
 var _death_time: float
 var _final_pose := false
-var _music: AudioStreamPlayer
 var _spear_material: StandardMaterial3D
 var _warning_material: StandardMaterial3D
 var _strike_material: StandardMaterial3D
@@ -127,19 +126,12 @@ func build(radius: float) -> void:
 		actor.rotation.y = TAU * slot / 12.0
 		add_child(actor)
 		statues.append(actor)
-	_music = AudioStreamPlayer.new()
 	var fill := DirectionalLight3D.new()
 	fill.light_color = Color("#faf0e8")
 	fill.light_energy = 0.38
 	fill.light_cull_mask = ACTOR.RIG_LIGHT_LAYER
 	fill.rotation_degrees = Vector3(-28.0, 112.0, 0.0)
 	add_child(fill)
-
-	var theme := MUSIC.duplicate() as AudioStreamOggVorbis
-	theme.loop = true
-	_music.stream = theme
-	_music.volume_db = -14.0
-	add_child(_music)
 
 func start(_player: Vector3) -> void:
 	if phase != Phase.DORMANT:
@@ -148,7 +140,7 @@ func start(_player: Vector3) -> void:
 	_assign_host(statues.pick_random())
 	_ring_barrier = _circle(_ring_radius - 0.56, _strike_material)
 	add_child(_ring_barrier)
-	_music.play()
+	started.emit()
 
 func step(player: Vector3, delta: float) -> void:
 	_clock += delta
@@ -605,7 +597,6 @@ func _update_death(delta: float) -> void:
 	possessed.sample(&"death", _death_time)
 	if _death_time >= ACTOR.DEATH_HOLD:
 		_final_pose = true
-		_music.stop()
 		defeated.emit()
 
 func _launch_spear(origin: Vector3, direction: Vector3, distance: float, damage: int, radius: float, knockback := 0.0) -> void:
