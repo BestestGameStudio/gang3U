@@ -2,55 +2,51 @@ extends Node3D
 
 const TRAVEL := preload("res://game/first_person/overworld_travel.gd")
 const FOREST := preload("res://game/first_person/forest.gd")
-const STATUE := preload("res://assets/models/desert_statue_phase_1.glb")
+const ENCOUNTER := preload("res://game/first_person/sandstone_encounter.gd")
 const SIGN_FONT := preload("res://assets/fonts/m5x7/m5x7.ttf")
-const SUNBOUND_CENTER := Vector2(576.0, -960.0)
 const FOREST_OPENING := Vector2(576.0, -1646.0)
 const FOREST_RETURN := Vector2(576.0, -1510.0)
-const SOURCE_UNITS_PER_METER := 40.0
+const SUNBOUND_RADIUS := 16.0
 const SUNBOUND_SEAL_RADIUS := 2.38
-const SUNBOUND_STATUE_RADIUS := 12.0
 const FOREST_HALF_WIDTH := 1.0
 
+var sanctum: ENCOUNTER
 var _source_to_world: Callable
-var _player: CharacterBody3D
-var _sunbound: Vector3
+var _ruins: Node3D
 var _forest: Vector3
 var _traveling := false
 
 
-func build(world: Node3D) -> void:
-	_source_to_world = Callable(world, "source_to_world")
-	_player = world.get_node("Player") as CharacterBody3D
-	_sunbound = _source_to_world.call(SUNBOUND_CENTER)
+func build(source_to_world: Callable, sanctum_center: Vector2) -> void:
+	_source_to_world = source_to_world
 	_forest = _source_to_world.call(FOREST_OPENING)
-	_build_sanctum()
+	_build_sanctum(_source_to_world.call(sanctum_center))
 	FOREST.add_gateway(self, _forest, 0.0)
 
 
-func _physics_process(_delta: float) -> void:
-	if _traveling or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		return
-	var player_position := _player.global_position
-	var offset := Vector3(player_position.x - _sunbound.x, 0.0, player_position.z - _sunbound.z)
-	if offset.length_squared() <= SUNBOUND_SEAL_RADIUS * SUNBOUND_SEAL_RADIUS:
-		_traveling = true
-		var outward := offset.normalized() if not offset.is_zero_approx() else Vector3.BACK
-		var return_offset := Vector2(outward.x, outward.z) * (SUNBOUND_SEAL_RADIUS + 1.65) * SOURCE_UNITS_PER_METER
-		var return_position: Vector3 = _source_to_world.call(SUNBOUND_CENTER + return_offset)
-		var return_yaw := atan2(-outward.x, -outward.z)
-		TRAVEL.enter.call_deferred(get_tree(), TRAVEL.SUNBOUND, return_position, return_yaw, offset, _player.rotation.y)
-	elif absf(player_position.x - _forest.x) < FOREST_HALF_WIDTH and absf(player_position.z - _forest.z) < 0.35:
+func reset_sanctum() -> void:
+	if sanctum != null:
+		sanctum.queue_free()
+		_ruins.remove_child(sanctum)
+	sanctum = ENCOUNTER.new()
+	sanctum.name = "Encounter"
+	_ruins.add_child(sanctum)
+	sanctum.build(SUNBOUND_RADIUS)
+
+
+func check_forest(player: CharacterBody3D) -> void:
+	var offset := player.global_position - _forest
+	if not _traveling and absf(offset.x) < FOREST_HALF_WIDTH and absf(offset.z) < 0.35:
 		_traveling = true
 		var return_position: Vector3 = _source_to_world.call(FOREST_RETURN)
-		TRAVEL.enter.call_deferred(get_tree(), TRAVEL.RAPTOR, return_position, PI, Vector3.ZERO, _player.rotation.y)
+		TRAVEL.enter.call_deferred(get_tree(), TRAVEL.RAPTOR, return_position, PI, Vector3.ZERO, player.rotation.y)
 
 
-func _build_sanctum() -> void:
-	var ruins := Node3D.new()
-	ruins.name = "SunboundSanctum"
-	ruins.position = _sunbound
-	add_child(ruins)
+func _build_sanctum(center: Vector3) -> void:
+	_ruins = Node3D.new()
+	_ruins.name = "SunboundSanctum"
+	_ruins.position = center
+	add_child(_ruins)
 
 	var stone := StandardMaterial3D.new()
 	stone.albedo_color = Color("#a77e58")
@@ -62,47 +58,29 @@ func _build_sanctum() -> void:
 	bronze.albedo_color = Color("#a87135")
 	bronze.metallic = 0.5
 	bronze.roughness = 0.55
-	var plinth := CylinderMesh.new()
-	plinth.top_radius = 0.74
-	plinth.bottom_radius = 0.89
-	plinth.height = 0.31
-	plinth.radial_segments = 8
-	for slot in 12:
-		var angle := TAU * slot / 12.0
-		var point := Vector3.FORWARD.rotated(Vector3.UP, angle) * SUNBOUND_STATUE_RADIUS
-		_mesh(ruins, plinth, dark_stone, point + Vector3.UP * 0.14)
-		var statue := STATUE.instantiate() as Node3D
-		statue.position = point + Vector3.UP * 0.30
-		statue.rotation.y = angle
-		ruins.add_child(statue)
-		var pose := statue.get_node("AnimationPlayer") as AnimationPlayer
-		pose.play(&"idle")
-		pose.advance(0.0)
-		pose.pause()
-
 	var seal := CylinderMesh.new()
 	seal.top_radius = SUNBOUND_SEAL_RADIUS
 	seal.bottom_radius = SUNBOUND_SEAL_RADIUS
 	seal.height = 0.08
-	_mesh(ruins, seal, dark_stone, Vector3.UP * 0.01)
+	_mesh(_ruins, seal, dark_stone, Vector3.UP * 0.01)
 	for radius: float in [1.15, SUNBOUND_SEAL_RADIUS - 0.10]:
 		var rim := TorusMesh.new()
 		rim.inner_radius = radius - 0.045
 		rim.outer_radius = radius + 0.045
 		rim.ring_segments = 40
 		rim.rings = 8
-		_mesh(ruins, rim, bronze, Vector3.UP * 0.058)
+		_mesh(_ruins, rim, bronze, Vector3.UP * 0.058)
 	var segment := BoxMesh.new()
 	segment.size = Vector3(0.064, 0.025, 0.83)
 	for slot in 12:
 		var angle := TAU * slot / 12.0
 		var ray := Vector3.FORWARD.rotated(Vector3.UP, angle) * 1.71
-		_mesh(ruins, segment, bronze, ray + Vector3.UP * 0.06).rotation.y = angle
+		_mesh(_ruins, segment, bronze, ray + Vector3.UP * 0.06).rotation.y = angle
 
 	var arch := Node3D.new()
 	arch.position.x = -15.6
 	arch.rotation.y = -PI * 0.5
-	ruins.add_child(arch)
+	_ruins.add_child(arch)
 	var base := BoxMesh.new()
 	base.size = Vector3(1.32, 0.42, 1.24)
 	var block := BoxMesh.new()

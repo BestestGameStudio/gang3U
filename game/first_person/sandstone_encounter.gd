@@ -51,6 +51,11 @@ class Spear:
 	var radius: float
 	var hit_player := false
 
+class MagicHit:
+	var distance: float
+	var actor: ACTOR
+	var star: MeshInstance3D
+
 var phase := Phase.DORMANT
 var health := MAX_HEALTH
 var statues: Array[ACTOR] = []
@@ -177,7 +182,7 @@ func constrain_player(previous: Vector3, destination: Vector3) -> Vector3:
 	if phase <= Phase.RING:
 		destination = destination.limit_length(_ring_radius - 0.56)
 	if _shield != null:
-		var local := _shield.to_local(destination)
+		var local := _shield.transform.affine_inverse() * destination
 		if absf(local.x) < 1.50 and absf(local.z) < 0.72:
 			return previous
 	if phase == Phase.GENERAL and possessed.position.y <= 0.4:
@@ -186,27 +191,36 @@ func constrain_player(previous: Vector3, destination: Vector3) -> Vector3:
 	return destination
 
 func apply_magic(origin: Vector3, direction: Vector3, distance: float, amount: int, radius: float) -> float:
-	if phase != Phase.RING and phase != Phase.GENERAL:
+	var hit := trace_magic(origin, direction, distance, radius)
+	if hit == null:
 		return -1.0
+	resolve_magic(hit, amount)
+	return hit.distance
+
+func trace_magic(origin: Vector3, direction: Vector3, distance: float, radius: float) -> MagicHit:
+	if phase != Phase.RING and phase != Phase.GENERAL:
+		return null
 	var nearest := distance
 	var actor: ACTOR
-	var star_hit := false
+	var star: MeshInstance3D
 	var shield_hit := false
 	if _star != null and not _star_returned:
 		var crossing := _crossing(origin, direction, _star.position, 0.30 + radius)
 		if crossing >= 0.0 and crossing <= nearest:
 			nearest = crossing
-			star_hit = true
+			star = _star
 	if _shield != null:
 		var box := AABB(Vector3(-1.1, 0.0, -0.3), Vector3(2.2, 1.85, 0.6)).grow(radius)
-		var local := _shield.to_local(origin)
-		var impact: Variant = box.intersects_ray(local, _shield.global_basis.inverse() * direction)
+		var inverse := _shield.transform.affine_inverse()
+		var local := inverse * origin
+		var impact: Variant = box.intersects_ray(local, inverse.basis * direction)
 		var crossing := 0.0 if box.has_point(local) else INF
 		if impact is Vector3:
 			crossing = local.distance_to(impact)
 		if crossing <= nearest:
 			nearest = crossing
 			shield_hit = true
+			star = null
 	for candidate in statues:
 		if not candidate.visible or candidate.broken or (phase == Phase.GENERAL and candidate.position.y > 3.0):
 			continue
@@ -214,16 +228,22 @@ func apply_magic(origin: Vector3, direction: Vector3, distance: float, amount: i
 		if crossing >= 0.0 and crossing <= nearest:
 			nearest = crossing
 			actor = candidate
-			star_hit = false
+			star = null
 			shield_hit = false
-	if actor != null:
-		damage_actor(actor, amount)
-	elif star_hit:
+	if actor == null and star == null and not shield_hit:
+		return null
+	var hit := MagicHit.new()
+	hit.distance = nearest
+	hit.actor = actor
+	hit.star = star
+	return hit
+
+func resolve_magic(hit: MagicHit, amount: int) -> void:
+	if hit.actor != null:
+		damage_actor(hit.actor, amount)
+	elif hit.star != null and hit.star == _star:
 		_star_returned = true
 		_star_retarget_until = 0.0
-	elif not shield_hit:
-		return -1.0
-	return nearest
 
 func _body_crossing(origin: Vector3, direction: Vector3, actor: ACTOR, radius: float) -> float:
 	var nearest := INF
@@ -604,7 +624,7 @@ func _launch_spear(origin: Vector3, direction: Vector3, distance: float, damage:
 	mesh.material_override = _spear_material
 	add_child(mesh)
 	mesh.position = origin
-	mesh.look_at(origin + direction, Vector3.UP)
+	mesh.look_at(to_global(origin + direction), global_basis.y)
 	var head_mesh := CylinderMesh.new()
 	head_mesh.top_radius = 0.0
 	head_mesh.bottom_radius = 0.12

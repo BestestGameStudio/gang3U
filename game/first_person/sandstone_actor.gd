@@ -19,7 +19,7 @@ var hit_center: Vector3:
 		return global_position + Vector3.UP * 1.45
 
 var _rig: Node3D
-var _halo: MeshInstance3D
+var _halo: Node3D
 var _general := false
 var _hit_pending := false
 
@@ -29,18 +29,27 @@ func _ready() -> void:
 	animation_player.animation_finished.connect(_on_clip_finished)
 	animation_player.play(&"idle")
 
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.96
-	ring.outer_radius = 1.025
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#ff9b3e")
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_halo = MeshInstance3D.new()
-	_halo.mesh = ring
-	_halo.material_override = material
-	_halo.position.y = 0.045
+	_halo = Node3D.new()
+	_halo.position.y = 0.060
+	var outline := _halo_ring(0.88, 1.16, Color("#492716"))
+	outline.position.y = -0.024
+	_halo.add_child(outline)
+	_halo.add_child(_halo_ring(0.96, 1.08, Color("#ff9b3e")))
 	_halo.hide()
 	add_child(_halo)
+
+func _halo_ring(inner_radius: float, outer_radius: float, color: Color) -> MeshInstance3D:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = inner_radius
+	mesh.outer_radius = outer_radius
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var ring := MeshInstance3D.new()
+	ring.mesh = mesh
+	ring.material_override = material
+	ring.scale.y = 0.12
+	return ring
 
 func _set_rig(scene: PackedScene) -> void:
 	_rig = scene.instantiate() as Node3D

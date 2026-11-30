@@ -28,6 +28,8 @@ var _combat_hint: String
 var _approach: bool
 var _status: String
 var _finished: bool
+var _continue_after_victory: bool
+var _approach_prompt: String
 var _width: float
 var _height: float
 var _sound_controls: HBoxContainer
@@ -49,10 +51,12 @@ func _ready() -> void:
 	resized.connect(_layout_sound_controls)
 	_layout_sound_controls()
 
-func configure(spells: Array[Spell], boss_max_health: int, encounter_title: String, from_overworld := false) -> void:
+func configure(spells: Array[Spell], boss_max_health: int, encounter_title: String, from_overworld := false, approach_prompt := "") -> void:
 	_encounter_title = encounter_title
 	_boss_max_health = boss_max_health
 	_spells = spells
+	var destination := "the clearing" if encounter_title == "Forest Raptor" else "the sanctum"
+	_approach_prompt = approach_prompt if not approach_prompt.is_empty() else "Walk into " + destination
 	if from_overworld:
 		_return_scene = TRAVEL.WORLD
 		_fight_menu_button.text = "M   Overworld"
@@ -62,7 +66,7 @@ func configure(spells: Array[Spell], boss_max_health: int, encounter_title: Stri
 			icon = spell.icon_frames.get_frame_texture(StringName(String(spell.icon_prefix) + "_base"), 0)
 		_icons.append(icon)
 
-func present(health: int, boss_health: int, cooldowns: PackedFloat32Array, selected: int, dash: float, hurt: float, cast_flash: float, hit_flash: float, boss_title: String, combat_hint: String, approach: bool, status: String, finished: bool) -> void:
+func present(health: int, boss_health: int, cooldowns: PackedFloat32Array, selected: int, dash: float, hurt: float, cast_flash: float, hit_flash: float, boss_title: String, combat_hint: String, approach: bool, status: String, finished: bool, continue_after_victory := false) -> void:
 	_hp = health
 	_boss_hp = boss_health
 	_cooldowns = cooldowns
@@ -76,6 +80,7 @@ func present(health: int, boss_health: int, cooldowns: PackedFloat32Array, selec
 	_approach = approach
 	_status = status
 	_finished = finished
+	_continue_after_victory = continue_after_victory
 	_sound_controls.visible = not status.is_empty()
 	_fight_menu_button.visible = _sound_controls.visible
 	queue_redraw()
@@ -91,8 +96,7 @@ func _draw() -> void:
 	if _boss_hp > 0 and not _finished:
 		_boss_bar(center.x)
 	elif _approach and _status.is_empty():
-		var destination := "the clearing" if _encounter_title == "Forest Raptor" else "the sanctum"
-		_text("Walk into " + destination, Vector2(center.x, 42), 24, PAPER, true)
+		_text(_approach_prompt, Vector2(center.x, 42), 24, PAPER, true, 3)
 	if _status.is_empty():
 		_crosshair(center)
 	_player_bar()
@@ -108,7 +112,7 @@ func _boss_bar(center_x: float) -> void:
 	_text(_boss_title, Vector2(center_x, frame.position.y + 25.0), 26, PAPER, true)
 	_meter(Rect2(frame.position + Vector2(11, 36), Vector2(330, 9)), float(_boss_hp) / _boss_max_health, Color("#cf7956"))
 	var hint_color := Color("#86ef9a") if _combat_hint == "COUNTER LANDED" else CYAN
-	_text(_combat_hint, Vector2(center_x, frame.end.y + 22.0), 21, hint_color, true)
+	_text(_combat_hint, Vector2(center_x, frame.end.y + 22.0), 21, hint_color, true, 3)
 
 func _player_bar() -> void:
 	var frame := Rect2(22, _height - 83, 169, 61)
@@ -159,8 +163,10 @@ func _menu(center: Vector2) -> void:
 	var action := "play" if _status == _encounter_title else "resume"
 	if _finished:
 		action = "retry"
+	elif _continue_after_victory:
+		action = "continue"
 	_text("Click or press Enter to " + action, center + Vector2(0, -14), 25, CYAN, true)
-	if not _finished:
+	if not _finished and not _continue_after_victory:
 		_text("WASD  Move    Mouse  Look    Shift  Dash", center + Vector2(0, 25), 21, MUTED, true)
 		_text("LMB / RMB / Q  Cast    Space  Repeat spell", center + Vector2(0, 51), 21, MUTED, true)
 	draw_line(center + Vector2(-194, 72), center + Vector2(194, 72), BORDER)
@@ -256,8 +262,10 @@ func _meter(frame: Rect2, progress: float, accent: Color) -> void:
 	draw_rect(frame, Color("#273640"))
 	draw_rect(Rect2(frame.position, Vector2(frame.size.x * progress, frame.size.y)), accent)
 
-func _text(value: String, at: Vector2, font_size: int, color: Color, centered: bool = false) -> void:
+func _text(value: String, at: Vector2, font_size: int, color: Color, centered: bool = false, outline := 0) -> void:
 	var from := at
 	if centered:
 		from.x -= FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x * 0.5
+	if outline > 0:
+		draw_string_outline(FONT, from, value, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, outline, DARK)
 	draw_string(FONT, from, value, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, color)

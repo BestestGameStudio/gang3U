@@ -1,7 +1,8 @@
 # gangU
 
-Choose between two first-person spell fights, Sunbound Sanctum and Forest Raptor.
-Walk forward to start the selected fight.
+Explore the first-person overworld, start near Sunbound Sanctum, or enter the Forest
+Raptor arena from the menu. Step onto the Sanctum seal to start its two-phase fight
+in the overworld. Walk into the Forest Raptor clearing to start that fight.
 The 2D overworld and its gates are available through their original scene.
 
 Design decisions and their code locations: [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -18,7 +19,7 @@ Contributor working agreements: [INSTINCT.md](INSTINCT.md). Agent notes: [CLAUDE
 - `export_presets.cfg` - Web export preset (see "Web export" below).
 - `game/first_person/launch_menu.tscn` opens the first-person fight chooser.
 - `game/first_person/arena.tscn` runs the Forest Raptor fight.
-- `game/first_person/sandstone_arena.tscn` runs the two-phase Sunbound Sanctum fight.
+- `game/first_person/overworld.tscn` contains the two-phase Sunbound Sanctum fight.
 - `game/core/main.tscn` is the original 2D main scene (Player + FollowCamera). `game/core/main.gd` mounts every
   run service in code (#512: `AreaLoader` mounts and swaps areas, `TravelService` owns
   fast/map travel, `MusicDirector` owns all music): overworld with outdoor hub services
@@ -35,7 +36,7 @@ Contributor working agreements: [INSTINCT.md](INSTINCT.md). Agent notes: [CLAUDE
 
 | Input | Action |
 | --- | --- |
-| Click or Enter | Start, resume, or retry |
+| Click or Enter | Start, resume, retry, or continue exploring after a Sanctum victory |
 | Mouse | Look and aim |
 | WASD | Move |
 | Left mouse button | Fire Ball |
@@ -67,7 +68,7 @@ Press Esc to open the menu during a run. Change **Master volume** or select **Mu
 
 ## Run (editor)
 
-Press F5 to open the fight menu. Click an arena or select it with the arrow keys and press Enter.
+Press F5 to open the fight menu. Click an option or select it with the arrow keys and press Enter.
 Open `game/core/main.tscn` and press F6 to play the original 2D overworld.
 
 ## Web export (headless/CI)
@@ -92,7 +93,7 @@ cd build/web && python3 -m http.server 8123
 # open http://localhost:8123/
 ```
 
-The forest arena opens on the title screen. Click inside the game to capture the cursor.
+The build opens the fight menu. Pick an option, then click inside the game to capture the cursor.
 
 ## Testing
 
