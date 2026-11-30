@@ -16,12 +16,15 @@ const DOOR := Color("#382c29")
 const FOUNDATION := Color("#837a6a")
 const PLASTER: Array[Color] = [Color("#c5ad83"), Color("#c5ae9c"), Color("#acb2a1")]
 const ROOF: Array[Color] = [Color("#6f4840"), Color("#57625a"), Color("#785846")]
+const HUB_STATIONS: Array[NodePath] = [^"BestiaryStation", ^"SpellDirectory", ^"ShopVendor"]
+const HUB_TITLES: Array[String] = ["Bestiary", "Spell Directory", "Shop"]
 
 var _ground_position: Callable
 var _enemy_positions: Array[Vector3]
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 var _trunk_shape := CylinderShape3D.new()
 var _solids := PackedVector3Array()
+var hub_positions: Array[Vector3] = []
 
 
 func build(source: Node2D, ground_position: Callable, enemy_positions: Array[Vector3]) -> void:
@@ -157,10 +160,11 @@ func _cutout(texture: Texture2D, at: Vector3, pixel_size: float) -> void:
 
 
 func _build_hub(hub: HubServices) -> void:
-	var titles := ["Bestiary", "Spell Directory", "Shop"]
 	var colors: Array[Color] = [Color("#667e5a"), Color("#486779"), Color("#a36b47")]
-	for index in titles.size():
-		var at := _at(hub.position + Vector2((index - 1) * 160.0, 0.0))
+	for index in HUB_STATIONS.size():
+		var station := hub.get_node(HUB_STATIONS[index]) as Node2D
+		var at := _at(hub.position + station.position)
+		hub_positions.append(at)
 		_box(Vector3(2.5, 0.18, 1.75), at + Vector3.DOWN * 0.05, FOUNDATION)
 		for x: float in [-1.02, 1.02]:
 			for z: float in [-0.66, 0.66]:
@@ -169,7 +173,7 @@ func _build_hub(hub: HubServices) -> void:
 		_box(Vector3(2.48, 0.24, 0.12), at + Vector3(0.0, 2.22, 0.95), colors[index])
 		_box(Vector3(2.15, 0.16, 0.55), at + Vector3(0.0, 0.91, 0.50), WOOD, true)
 		_box(Vector3(2.09, 0.74, 0.11), at + Vector3(0.0, 0.45, 0.68), WOOD)
-		_sign_text(titles[index], at + Vector3(0.0, 1.93, 0.71), 0.009)
+		_sign_text(HUB_TITLES[index], at + Vector3(0.0, 1.93, 0.71), 0.009)
 	var arrival := _at((hub.get_parent().get_node("PlayerSpawn") as Marker2D).position)
 	_wayfinding("NORTH  /  SUNBOUND & FOREST", arrival + Vector3(2.4, 0.0, -0.1))
 	_wayfinding("WEST  /  ABANDONED VILLAGE", _at(hub.position + Vector2(-280, -55)))

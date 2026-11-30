@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+signal defeated
+
 enum Kind { ROAMER, RED_MUSTACHE, FISHY, SCORPION, DESERT_MUSTACHE }
 enum State { ROAM, PURSUE, DEFEATED }
 
@@ -7,7 +9,10 @@ const TERRAIN := preload("res://game/first_person/overworld_terrain.gd")
 const MUSTACHE := preload("res://game/first_person/overworld_mustache.gd")
 const FISHY := preload("res://game/first_person/overworld_fishy.gd")
 const SCORPION := preload("res://game/first_person/overworld_scorpion.gd")
+const BESTIARY := preload("res://game/first_person/overworld_bestiary.gd")
 const SCORPION_DIRECTIONS := [&"s", &"se", &"e", &"ne", &"n", &"nw", &"w", &"sw"]
+const BESTIARY_IDS: Array[StringName] = [BESTIARY.MUSTACHE, BESTIARY.RED_MUSTACHE, BESTIARY.FISHY, BESTIARY.SCORPION, BESTIARY.DESERT_MUSTACHE]
+const ENCOUNTER_RANGE := 9.0
 const GRAVITY := 17.0
 const WORLD_MASK := 1
 const PLAYER_LAYER := 2
@@ -37,6 +42,10 @@ var _blocked_left := 0.0
 var _detour_left := 0.0
 var _detour_angle := 0.0
 var _rallied_left := 0.0
+var _recorded_encounter := false
+var _spell_hold := 0.0
+var _reveal_left := 0.0
+var _spell_reveal: MeshInstance3D
 
 
 func configure(type: Kind, stats: EnemyDefinition, art: AnimatedSprite2D, at: Vector3, art_height: float, travel_route: PackedVector3Array, index: int, frame_offsets: Dictionary, world: Node3D, player_chest: float) -> void:
@@ -69,6 +78,13 @@ func configure(type: Kind, stats: EnemyDefinition, art: AnimatedSprite2D, at: Ve
 			behavior = FISHY.new(self)
 		Kind.SCORPION:
 			behavior = SCORPION.new(self)
+			var marker := SphereMesh.new()
+			marker.radius = 0.16
+			marker.height = 0.32
+			_spell_reveal = make_marker(marker, Color(1.0, 0.78, 0.42))
+			_spell_reveal.top_level = false
+			_spell_reveal.position.y = 0.22
+			(_spell_reveal.material_override as StandardMaterial3D).no_depth_test = true
 		Kind.ROAMER, Kind.RED_MUSTACHE:
 			behavior = MUSTACHE.new(self, kind == Kind.ROAMER)
 
@@ -76,11 +92,23 @@ func configure(type: Kind, stats: EnemyDefinition, art: AnimatedSprite2D, at: Ve
 func step(player: CharacterBody3D, camera: Camera3D, delta: float) -> void:
 	if state == State.DEFEATED:
 		return
+	_spell_hold = maxf(_spell_hold - delta, 0.0)
+	_reveal_left = maxf(_reveal_left - delta, 0.0)
+	sprite.no_depth_test = _reveal_left > 0.0
+	if _spell_reveal != null:
+		_spell_reveal.visible = _reveal_left > 0.0 and not sprite.visible
+	sprite.speed_scale = 0.0 if spells_hold_movement() else 1.0
+	if spells_hold_movement():
+		return
+	if not _recorded_encounter and global_position.distance_squared_to(player.global_position) <= ENCOUNTER_RANGE ** 2:
+		if clear(player_center(player), hit_center()):
+			_record_encounter()
 	_hurt_left = maxf(0.0, _hurt_left - delta)
 	_rallied_left = maxf(0.0, _rallied_left - delta)
 	_detour_left = maxf(0.0, _detour_left - delta)
 	if behavior != null:
-		behavior.step(player, camera, delta)
+		var target: CharacterBody3D = _world.summon_target(self) if kind in [Kind.ROAMER, Kind.RED_MUSTACHE] else null
+		behavior.step(target if target != null else player, camera, delta)
 		state = State.PURSUE if behavior.is_engaged() else State.ROAM
 	if _body_active and global_position.y < TERRAIN.SEA_LEVEL - 2.0:
 		global_position = home
@@ -124,7 +152,25 @@ func throw_rock(from: Vector3, target: Vector3) -> bool:
 
 
 func damage_player(amount: int, repeated: bool = false) -> bool:
+	if _world.intercept_summon_attack(self, amount):
+		return true
 	return _world.apply_damage(amount, repeated)
+
+
+func hold_for(seconds: float) -> void:
+	_spell_hold = maxf(_spell_hold, seconds)
+
+
+func reveal_for(seconds: float) -> void:
+	_reveal_left = maxf(_reveal_left, seconds)
+
+
+func spells_hold_movement() -> bool:
+	return _spell_hold > 0.0 or _world.enemy_spells_held(global_position)
+
+
+func is_spell_targetable() -> bool:
+	return _is_targetable()
 
 
 func player_can_be_hooked() -> bool:
@@ -322,6 +368,7 @@ func _is_targetable() -> bool:
 func apply_damage(amount: int, player: CharacterBody3D, camera: Camera3D, area: bool = false) -> bool:
 	if not _is_targetable() or amount <= 0:
 		return false
+	_record_encounter()
 	if behavior != null:
 		amount = behavior.modify_damage(amount, area)
 	health = maxi(0, health - amount)
@@ -333,6 +380,10 @@ func apply_damage(amount: int, player: CharacterBody3D, camera: Camera3D, area: 
 				behavior.on_damaged()
 	else:
 		state = State.DEFEATED
+		sprite.speed_scale = 1.0
+		sprite.no_depth_test = false
+		if _spell_reveal != null:
+			_spell_reveal.hide()
 		if behavior != null and behavior.has_method("on_defeated"):
 			behavior.on_defeated()
 		set_deferred("collision_layer", 0)
@@ -340,7 +391,14 @@ func apply_damage(amount: int, player: CharacterBody3D, camera: Camera3D, area: 
 		sprite.show()
 		pose(&"death", camera)
 		sprite.animation_finished.connect(_fade_defeated, CONNECT_ONE_SHOT)
+		defeated.emit()
 	return true
+
+
+func _record_encounter() -> void:
+	if not _recorded_encounter:
+		_recorded_encounter = true
+		BESTIARY.record(BESTIARY_IDS[kind])
 
 
 func _fade_defeated() -> void:

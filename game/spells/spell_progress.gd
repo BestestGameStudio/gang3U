@@ -24,7 +24,7 @@ var _quest_counts: Dictionary = {} # upgrade id -> int, progression carry
 var _quest_seen: Dictionary = {} # transient shot/enemy dedup, bounded by goal
 var _detection_seen: Dictionary = {} # per-tier IDs retained through run carry
 var _quest_volleys: Dictionary = {} # transient enemy -> recent distinct shots
-var _caster: SpellCaster
+var _caster: Node
 
 func _ready() -> void:
 	add_to_group("spell_progress")
@@ -34,6 +34,12 @@ func _ready() -> void:
 		_caster.hook_resolved.connect(_on_hook_resolved)
 		_caster.seismic_detected.connect(_on_seismic_detected)
 		OnHit.bus().hit_landed.connect(_on_quest_hit)
+
+func bind_overworld_caster(caster: Node) -> void:
+	_caster = caster
+	_caster.spell_cast.connect(_on_spell_cast)
+	_caster.hook_resolved.connect(_on_hook_resolved)
+	_caster.seismic_detected.connect(_on_seismic_detected)
 
 func _on_spell_cast(spell: Spell) -> void:
 	_cast_counts[spell] = int(_cast_counts.get(spell, 0)) + 1
@@ -269,17 +275,20 @@ func _on_quest_hit(event: HitEvent) -> void:
 		return
 	if event.delivery != OnHit.DELIVERY_PROJECTILE or event.projectile_id == 0:
 		return
-	var row := next_upgrade(event.spell)
-	if row == null or row.quest == null or not _caster.get_unlocked().has(event.spell) or qualification_count(row) >= row.quest.goal:
+	record_projectile_hit(event.spell, event.target.get_instance_id(), event.projectile_id, event.redirected)
+
+func record_projectile_hit(spell: Spell, target: int, projectile: int, redirected: bool) -> void:
+	var row := next_upgrade(spell)
+	if _caster == null or row == null or row.quest == null or not _caster.get_unlocked().has(spell) or qualification_count(row) >= row.quest.goal:
 		return
 	var quest := row.quest
 	if quest.kind == SpellUpgradeQuest.Kind.CASTS:
 		return
-	var key := "%s:%d:%d" % [row.id, event.projectile_id, event.target.get_instance_id()]
+	var key := "%s:%d:%d" % [row.id, projectile, target]
 	if _quest_seen.has(key):
 		return
 	if quest.kind == SpellUpgradeQuest.Kind.REDIRECTED_HITS:
-		if not event.redirected: return
+		if not redirected: return
 		_quest_seen[key] = true
 		_advance_quest(row)
 	elif quest.kind == SpellUpgradeQuest.Kind.VOLLEY:
@@ -291,9 +300,9 @@ func _on_quest_hit(event: HitEvent) -> void:
 			for shot_id in shots.keys():
 				if now - int(shots[shot_id]) > window_ms: shots.erase(shot_id)
 			if shots.is_empty(): _quest_volleys.erase(target_id)
-		var target_id := "%s:%d" % [row.id, event.target.get_instance_id()]
+		var target_id := "%s:%d" % [row.id, target]
 		var shots: Dictionary = _quest_volleys.get(target_id, {})
-		shots[event.projectile_id] = now
+		shots[projectile] = now
 		_quest_volleys[target_id] = shots
 		if shots.size() >= quest.projectiles:
 			_advance_quest(row)
@@ -313,7 +322,7 @@ func _on_hook_resolved(spell: Spell, count: int) -> void:
 
 ## Unique enemy instance IDs, separately per tier. Repeated pulses, re-entry
 ## and toggle spam cannot advance the same row twice for the same enemy.
-func _on_seismic_detected(spell: Spell, enemy: Enemy) -> void:
+func _on_seismic_detected(spell: Spell, enemy: Node) -> void:
 	var row := next_upgrade(spell)
 	if row == null or row.quest == null or row.quest.kind != SpellUpgradeQuest.Kind.DETECTIONS: return
 	if qualification_count(row) >= qualification_goal(row): return

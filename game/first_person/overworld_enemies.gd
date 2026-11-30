@@ -1,5 +1,7 @@
 extends Node3D
 
+signal enemy_defeated
+
 const ACTOR := preload("res://game/first_person/overworld_enemy.gd")
 const SQUAD := preload("res://game/first_person/overworld_desert_squad.gd")
 const ROCK_ART := preload("res://assets/sprites/thrown_rock.png")
@@ -78,6 +80,7 @@ func _add_actor(parent: Node3D, label: StringName, art: AnimatedSprite2D, defini
 	var actor := ACTOR.new()
 	actor.name = label
 	actor.configure(kind, definition, art, at, height, route, slot, _frame_offsets, _world, _player_chest)
+	actor.defeated.connect(enemy_defeated.emit)
 	parent.add_child(actor)
 	actors.append(actor)
 	return actor
@@ -147,6 +150,8 @@ func _step_rocks(player: CharacterBody3D, delta: float) -> void:
 	for index in range(_rocks.size() - 1, -1, -1):
 		var rock := _rocks[index]
 		var start := rock.visual.position
+		if _world.enemy_spells_held(start):
+			continue
 		rock.time += delta
 		var finish := _rock_position(rock, minf(1.0, rock.time / rock.duration))
 		var wall := _wall_point(start, finish)

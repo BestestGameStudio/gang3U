@@ -369,6 +369,8 @@ func _step_grenade(delta: float) -> bool:
 
 
 func _move_member(actor: ACTOR, player: CharacterBody3D, camera: Camera3D, delta: float) -> void:
+	if actor.spells_hold_movement():
+		return
 	var member := _member_state[actor]
 	var speed := actor.speed * (CHARGE_PACE if state == State.CHARGE else 1.0)
 	var destination := _destination(member.index, player)
