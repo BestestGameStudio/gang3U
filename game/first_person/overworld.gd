@@ -17,10 +17,13 @@ const HUB_PANEL := preload("res://game/first_person/hub_panel.gd")
 const BESTIARY_PANEL := preload("res://game/first_person/bestiary_panel.gd")
 const DIRECTORY_PANEL := preload("res://game/first_person/spell_directory_panel.gd")
 const SHOP := preload("res://game/first_person/overworld_shop.gd")
+const DAY_NIGHT_CLOCK := preload("res://game/core/day_night_clock.gd")
+const FIREFLIES := preload("res://game/first_person/overworld_fireflies.gd")
 const PLAYER_HEIGHT := DRESSING.VILLAGE_DOOR_HEIGHT
 const EYE_HEIGHT := PLAYER_HEIGHT - 0.12
 const SPAWN_YAW := -0.69
 const WALK_SPEED := 4.7
+const INITIAL_OVERWORLD_TIME := 0.05
 const DASH_SPEED := 11.25
 const DASH_TIME := 0.13
 const DASH_COOLDOWN := 0.60
@@ -66,9 +69,23 @@ var _hub_panels: Array[HUB_PANEL] = []
 var _active_hub_panel: HUB_PANEL
 var _spell_directory: DIRECTORY_PANEL
 var _hub_prompt := Label.new()
+var _day_night_clock: DayNightClock
+var _world_environment: WorldEnvironment
+var _sun: DirectionalLight3D
+var _base_ambient := Color("#d0dadd")
+var _base_fog := Color("#a1bfbf")
+var _base_sky_top := Color("#3d85b0")
+var _base_sky_horizon := Color("#c2d9c7")
 
 
 func _ready() -> void:
+	_day_night_clock = DAY_NIGHT_CLOCK.find_clock(get_tree())
+	if _day_night_clock == null:
+		_day_night_clock = DAY_NIGHT_CLOCK.ensure(get_tree())
+		_day_night_clock.time_of_day = INITIAL_OVERWORLD_TIME
+	_world_environment = $Environment
+	_sun = $Sun
+	_mount_day_night()
 	(_capsule.shape as CapsuleShape3D).height = PLAYER_HEIGHT
 	_capsule.position.y = PLAYER_HEIGHT * 0.5
 	_camera.position.y = EYE_HEIGHT
@@ -78,6 +95,7 @@ func _ready() -> void:
 	var sanctum_center := sanctum_source.position
 	_sanctum_coins = sanctum_source.victory_coins
 	_terrain.build(source)
+	_mount_fireflies(source)
 	_enemies = ENEMIES.new(source, self, source_to_world, PLAYER_HEIGHT, _capsule.position.y)
 	add_child(_enemies)
 	var enemy_positions: Array[Vector3] = []
@@ -109,6 +127,49 @@ func _ready() -> void:
 	_spells.slots_changed.connect(func(): _hud.set_spells(_spells.get_slots()))
 	_music.start_overworld()
 	_set_mouse(false)
+	_update_day_night()
+
+
+func _process(_delta: float) -> void:
+	_update_day_night()
+
+
+func _mount_day_night() -> void:
+	var environment := _world_environment.environment.duplicate(true) as Environment
+	_world_environment.environment = environment
+	var sky := environment.sky.duplicate(true) as Sky
+	environment.sky = sky
+	sky.sky_material = sky.sky_material.duplicate(true) as ProceduralSkyMaterial
+	_base_ambient = environment.ambient_light_color
+	_base_fog = environment.fog_light_color
+	var sky_material := sky.sky_material as ProceduralSkyMaterial
+	_base_sky_top = sky_material.sky_top_color
+	_base_sky_horizon = sky_material.sky_horizon_color
+
+
+func _update_day_night() -> void:
+	if _day_night_clock == null or _world_environment == null:
+		return
+	var tint := _day_night_clock.tint_color()
+	var environment := _world_environment.environment
+	environment.ambient_light_color = _base_ambient * tint
+	environment.fog_light_color = _base_fog * tint
+	var sky := environment.sky.sky_material as ProceduralSkyMaterial
+	sky.sky_top_color = _base_sky_top * tint
+	sky.sky_horizon_color = _base_sky_horizon * tint
+	sky.ground_horizon_color = sky.sky_horizon_color
+	_sun.light_color = Color(1.0, 0.91, 0.76)
+	_sun.light_energy = 1.14 * maxf(tint.r, 0.08)
+
+
+func _mount_fireflies(source: Node2D) -> void:
+	var ground := source.get_node("Ground") as OverworldGround
+	var fireflies := FIREFLIES.new()
+	fireflies.name = "Fireflies"
+	fireflies.terrain = _terrain
+	fireflies.grass_patches = ground.grass_patches
+	fireflies.decor = ground.decor
+	add_child(fireflies)
 
 
 func _mount_hub_services() -> void:
